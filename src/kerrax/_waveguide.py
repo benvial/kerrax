@@ -1,5 +1,6 @@
 """The waveguide: dispersion, nonlinearity, loss and the linear operator."""
 
+import dataclasses
 import math
 from dataclasses import dataclass
 from typing import Literal
@@ -10,6 +11,7 @@ from jax import Array
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
+from kerrax._format import quantity
 from kerrax._gfem import gfem_parameters, gfem_parameters_from_arrays
 from kerrax._grid import Grid
 from kerrax._pytree import register_fields
@@ -101,6 +103,44 @@ def _checked_carrier(fc):
     return fc
 
 
+def _dispersion_text(disp) -> str:
+    if isinstance(disp, Tabulated):
+        return f"beta(omega) as {disp!r}"
+    if isinstance(disp, Tracer):
+        return f"<traced> shape {disp.shape}"
+    if disp.shape[0] == 0:
+        return "none"
+    # s$^k$/m to ps$^k$/km
+    parts = [
+        f"beta_{k + 2}={quantity(c, 1e3 * 1e12 ** (k + 2), f'ps^{k + 2}/km')}"
+        for k, c in enumerate(np.asarray(disp))
+    ]
+    return "[" + ", ".join(parts) + "]"
+
+
+def _gamma_text(gam) -> str:
+    if isinstance(gam, Tabulated):
+        return f"gamma(omega) as {gam!r}"
+    if isinstance(gam, Tracer) or not jnp.iscomplexobj(gam):
+        return quantity(gam, 1e3, "1/(W km)")
+    re, im = float(gam.real) * 1e3, float(gam.imag) * 1e3
+    return f"({re:.6g}{im:+.6g}j) 1/(W km)"
+
+
+def _alpha_text(alpha) -> str:
+    if isinstance(alpha, Tabulated):
+        return f"alpha(omega) as {alpha!r}"
+    return quantity(alpha, 1.0, "1/m")
+
+
+def _shock_text(shock) -> str:
+    return "1/omega0" if shock is None else quantity(shock, 1e15, "fs")
+
+
+def _carrier_text(fc) -> str:
+    return "None" if fc is None else quantity(fc, 1e-12, "THz")
+
+
 @dataclass(frozen=True, kw_only=True, eq=False)
 class Waveguide:
     r"""The linear and nonlinear properties of a waveguide.
@@ -165,6 +205,19 @@ class Waveguide:
             ("carrier_frequency", _checked_carrier(self.carrier_frequency)),
         ):
             object.__setattr__(self, name, value)
+
+    def replace(self, **changes) -> "Waveguide":
+        """A copy with some fields changed (re-validated)."""
+        return dataclasses.replace(self, **changes)
+
+    def __repr__(self) -> str:
+        return (
+            f"Waveguide(dispersion={_dispersion_text(self.dispersion)}, "
+            f"gamma={_gamma_text(self.gamma)}, "
+            f"alpha={_alpha_text(self.alpha)}, raman={self.raman!r}, "
+            f"shock_time={_shock_text(self.shock_time)}, "
+            f"carrier_frequency={_carrier_text(self.carrier_frequency)})"
+        )
 
     @classmethod
     def from_gfem(

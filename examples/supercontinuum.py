@@ -12,7 +12,8 @@ import numpy as np
 
 import kerrax as kx
 
-# Taylor coefficients beta_2 .. beta_10 in s^k/m (1 ps^k/km = 1e-(12k+3) s^k/m).
+# Taylor coefficients $\beta_2,\dots,\beta_{10}$ in s$^k$/m
+# ($1\,\mathrm{ps}^k/\mathrm{km}=10^{-(12k+3)}\,\mathrm{s}^k/\mathrm{m}$).
 BETAS = [
     -1.1830e-26,
     8.1038e-41,
@@ -33,7 +34,7 @@ def main() -> None:
     fiber = kx.Waveguide(
         dispersion=jnp.array(BETAS),
         gamma=0.11,  # 1/(W m)
-        raman=kx.DampedOscillator(),  # silica, f_R = 0.18
+        raman=kx.DampedOscillator(),  # silica, $f_R=0.18$
     )  # self-steepening defaults to 1/omega_0
     pulse = kx.sech_pulse(grid, peak_power=10e3, t0=28.4e-15)
 

@@ -8,9 +8,10 @@ from jax.typing import ArrayLike
 
 from kerrax._grid import Grid
 
-# FWHM of sech(T/T0)^2 is 2 arccosh(sqrt 2) T0 = 2 ln(1+sqrt 2) T0.
+# FWHM of $\mathrm{sech}^2(T/T_0)$ is
+# $2\,\mathrm{arccosh}(\sqrt2)T_0=2\ln(1+\sqrt2)T_0$.
 _SECH_FWHM = 2.0 * math.log(1.0 + math.sqrt(2.0))
-# FWHM of exp(-T^2/T0^2) is 2 sqrt(ln 2) T0.
+# FWHM of $\exp(-T^2/T_0^2)$ is $2\sqrt{\ln2}\,T_0$.
 _GAUSS_FWHM = 2.0 * math.sqrt(math.log(2.0))
 
 

@@ -1,5 +1,6 @@
 """A function of angular frequency known on samples: not-a-knot cubic spline."""
 
+import dataclasses
 import math
 from dataclasses import dataclass
 from typing import Literal
@@ -10,6 +11,7 @@ from jax import Array, lax
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
+from kerrax._format import quantity
 from kerrax._grid import _C
 from kerrax._pytree import register_fields
 
@@ -25,13 +27,13 @@ def _knot_system(x: np.ndarray):
     leaves a tridiagonal system of size $M-2$ in $m_1,\dots,m_{M-2}$.
     """
     h = np.diff(x)
-    lower = h[:-1].copy()  # row i couples m_{i-1} with h_{i-1}
+    lower = h[:-1].copy()  # row $i$ couples $m_{i-1}$ with $h_{i-1}$
     diag = 2.0 * (h[:-1] + h[1:])
     upper = h[1:].copy()
-    # row 1: h_0 m_0 = h_0 (1 + h_0/h_1) m_1 - (h_0^2/h_1) m_2
+    # row 1: $h_0m_0=h_0(1+h_0/h_1)m_1-(h_0^2/h_1)m_2$
     diag[0] += h[0] * (1.0 + h[0] / h[1])
     upper[0] -= h[0] ** 2 / h[1]
-    # row M-2: h_{M-2} m_{M-1} = g (1 + g/f) m_{M-2} - (g^2/f) m_{M-3}
+    # row $M-2$: $h_{M-2}m_{M-1}=g(1+g/f)m_{M-2}-(g^2/f)m_{M-3}$
     f, g = h[-2], h[-1]
     diag[-1] += g * (1.0 + g / f)
     lower[-1] -= g**2 / f
@@ -148,6 +150,19 @@ class Tabulated:
         if not np.all(lam > 0):
             raise ValueError("wavelengths must be positive (metres).")
         return cls(2.0 * math.pi * _C / lam, jnp.asarray(values))
+
+    def replace(self, **changes) -> "Tabulated":
+        """A copy with some fields changed (re-validated)."""
+        return dataclasses.replace(self, **changes)
+
+    def __repr__(self) -> str:
+        lo, hi = self.band
+        kind = "complex" if jnp.iscomplexobj(self.values) else "real"
+        return (
+            f"Tabulated({self.omega.size} samples, "
+            f"band={quantity(lo, 1e-12 / (2 * math.pi), 'THz')} to "
+            f"{quantity(hi, 1e-12 / (2 * math.pi), 'THz')}, {kind} values)"
+        )
 
     @property
     def band(self) -> tuple[float, float]:

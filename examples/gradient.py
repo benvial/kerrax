@@ -32,7 +32,7 @@ def main() -> None:
             raman=kx.DampedOscillator(),
         )
         r = kx.propagate(pulse, fiber, grid, z=length)
-        # sum of |A~|^2 over the band times df: the energy in J.
+        # sum of $|\tilde A|^2$ over the band times $\Delta f$: the energy in J.
         return jnp.sum(r.energy_spectral_density[-1] * band) / grid.time_window
 
     args = (GAMMA, BETAS[0], LENGTH)

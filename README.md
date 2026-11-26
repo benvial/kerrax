@@ -11,8 +11,8 @@ $$
 
 with dispersion and loss $\hat D$ (Taylor coefficients $\beta_k$ or a tabulated
 $\beta(\omega)$), the Kerr coefficient $\gamma$ (complex for two-photon absorption),
-the Raman response $h_R$ and self-steepening. Propagation is a fourth-order
-adaptive solver (RK4IP, or a split step); every input, the pulse, the waveguide
+the Raman response $h_R$ and self-steepening. Propagation is an adaptive
+solver (fourth-order RK4IP, or a second-order split step); every input, the pulse, the waveguide
 and the length, can be differentiated with `jax.grad`.
 
 Conventions are SI, $e^{-i\omega t}$ time dependence, the retarded frame of the

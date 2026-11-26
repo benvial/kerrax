@@ -55,8 +55,8 @@ def test_spline_matches_dense_not_a_knot_and_derivatives():
     )
     hmin = np.min(np.diff(w))
     for k in range(3):
-        # R: the not-a-knot system is well conditioned (condition <~ 10 on
-        # quasi-uniform knots) so the error is ~ 10 eps max|beta| / h^k; the
+        # R: the not-a-knot system is well conditioned (condition $\lesssim10$ on
+        # quasi-uniform knots) so the error is $\sim10\varepsilon\max|\beta|/h^k$; the
         # bound 1e-13 leaves a factor ~45 of margin.
         bound = 1e-13 * np.max(np.abs(beta)) / hmin**k
         assert np.max(np.abs(got[k] - ref[k])) < bound
@@ -71,7 +71,7 @@ def test_cubic_is_reproduced_and_sorting_is_applied():
     wq = np.linspace(w[0], w[-1], 500)
     uq = (wq - w0) / w0
     exact = 3e6 * (1 + uq - 2 * uq**2 + 5 * uq**3)
-    # R: same bound as above, k = 0.
+    # R: same bound as above, $k=0$.
     assert np.max(np.abs(np.asarray(tab(wq)) - exact)) < 1e-13 * np.max(np.abs(cubic))
 
 
@@ -101,7 +101,7 @@ def test_outside_band_linear_and_constant():
         ]
     )
     hmin = np.min(np.diff(w))
-    # R: the edge slope is a derivative, error bound of the in-band check at k = 1,
+    # R: the edge slope is a derivative, error bound of the in-band check at $k=1$,
     # times the lever arm |omega - omega_b|.
     lever = np.abs(far - np.array([lo, lo, hi, hi]))
     got = np.asarray(tab(far))
@@ -111,7 +111,7 @@ def test_outside_band_linear_and_constant():
     )
     # exact: the continuation is C1 at the edge
     assert float(tab.derivative(far[0])) == pytest.approx(d_lo, rel=4 * EPS)
-    # constant: the edge sample, within 4 eps relative (exactly equal here)
+    # constant: the edge sample, within $4\varepsilon$ relative (exactly equal here)
     const = np.asarray(tab(far, outside="constant"))
     assert np.all(
         np.abs(const - np.array([beta[0], beta[0], beta[-1], beta[-1]]))
@@ -153,9 +153,10 @@ def test_gradient_through_the_table_matches_finite_difference():
 
     g = np.asarray(jax.grad(f)(jnp.asarray(beta)))
     k = 14
-    # FD step: f depends on one sample through sin(1e-7 t); the central
-    # difference truncation is h^2/6 f''' ~ h^2 (1e-7)^3 ~ 1e-15 (h = 1e3 rad/m),
-    # the round-off is eps |f| / h ~ 1e-17; the check is 1e-8 relative.
+    # FD step: f depends on one sample through $\sin(10^{-7}t)$; the central
+    # difference truncation is $h^2f'''/6\sim h^2(10^{-7})^3\sim10^{-15}$ ($h=10^3$
+    # rad/m),
+    # the round-off is $\varepsilon|f|/h\sim10^{-17}$; the check is 1e-8 relative.
     h = 1e3
     e = np.zeros_like(beta)
     e[k] = h

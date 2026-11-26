@@ -57,11 +57,12 @@ def synthetic(n=9, span=0.1):
     f = F0 * (1.0 + np.linspace(-span, span, n))
     f[n // 2] = F0
     om = 2 * np.pi * f
-    x = (om - 2 * np.pi * F0) * 1e-14  # scaled offset keeps the polynomials O(1)
+    x = (om - 2 * np.pi * F0) * 1e-14  # scaled offset keeps the polynomials $O(1)$
     beta = 1e7 + 5e6 * x + 3e3 * x**2 - 2e2 * x**3 + 4.0 * x**4
     alpha_f = 0.5 + 0.2 * x
     d = 1e-14
-    # beta'' and beta''' of the quartic; imaginary part -alpha_f'' = 0 (linear alpha_f)
+    # $\beta''$ and $\beta'''$ of the quartic; imaginary part $-\alpha_f''=0$ (linear
+    # $\alpha_f$)
     b2 = (6e3 - 12e2 * x + 48.0 * x**2) * d**2 + 0j
     b3 = (-12e2 + 96.0 * x) * d**3 + 0j
     return SimpleNamespace(
@@ -95,7 +96,7 @@ def test_conversions_are_single_exact_operations():
 
 
 def test_sign_pairing_gives_normal_dispersion_positive():
-    # gfem stores beta_2 - i alpha_2 for e^{+i omega t}: the real part is beta_2.
+    # gfem stores $\beta_2-i\alpha_2$ for $e^{+i\omega t}$: the real part is $\beta_2$.
     f = F0 * np.array([0.99, 1.0, 1.01])
     out = gfem_parameters_from_arrays(
         f, 1e7j * np.ones(3), carrier_frequency=F0, beta_2=(2e-26 - 3e-28j) * np.ones(3)
@@ -243,8 +244,9 @@ def test_gradient_chain_through_the_adapter():
         )
 
     p = 1.3
-    # d/dp: 8 p sum(a^2) + 2 p sum(b) + Re(gamma_nl_i) + 2 a_i. Same arithmetic up to
-    # reordering of an n-term sum: a few n*eps relative.
+    # $\partial/\partial p$: $8p\sum a^2+2p\sum
+    # b+\mathrm{Re}\,\gamma_{\mathrm{nl},i}+2a_i$. Same arithmetic up to
+    # reordering of an $n$-term sum: a few $n\varepsilon$ relative.
     exact = 8 * p * np.sum(a**2) + 2 * p * np.sum(b) + s.gamma_nl[i].real + 2 * a[i]
     tol = 8 * s.f.size * EPS * abs(exact)
     assert abs(float(jax.grad(scalar)(p)) - exact) < tol
@@ -283,7 +285,8 @@ def test_recorded_strip_through_both_routes(fixture_rows):
     assert complex(taylor.gamma) == d["gamma_nl"][i]
     assert float(taylor.dispersion[0]) < 0  # anomalous at 1550 nm
     # Table route against gfem's exact derivatives at interior rows. Bounds are the
-    # spline's measured fit errors (beta_1 5.7e-8, beta_2 6.0e-4 relative at interior
+    # spline's measured fit errors ($\beta_1$ $5.7\times10^{-8}$, $\beta_2$
+    # $6.0\times10^{-4}$ relative at interior
     # rows) with margin: 1e-6 and 3e-3.
     tab = table.dispersion
     assert isinstance(tab, kx.Tabulated)
@@ -333,8 +336,8 @@ def test_unused_route_never_reaches_the_guarded_leaves():
     beta_2 = guarded(lambda p: p * jnp.full(n, -2e-24))
 
     def objective(p, route):
-        # beta in the retarded frame (beta_0 = beta_1 = 0): the table's values stay
-        # O(100) rad/m, so rounding in the frame subtraction stays far below the
+        # beta in the retarded frame ($\beta_0=\beta_1=0$): the table's values stay
+        # $O(100)$ rad/m, so rounding in the frame subtraction stays far below the
         # finite-difference noise bound derived below.
         gamma = 0.1 + 1j * (p * -2e-24 * off**2 / 2)
         wg = kx.Waveguide.from_gfem_arrays(
@@ -362,9 +365,10 @@ def test_unused_route_never_reaches_the_guarded_leaves():
     P0 = 1.5  # dispersion 1.5x the soliton value: the pulse breathes, J depends on p
     table = jax.jit(lambda p: objective(p, "table"))
     g = float(jax.jit(jax.grad(lambda p: objective(p, "table")))(P0))
-    # Central difference, step h = 1e-6: truncation h^2 J'''/6 ~ 1e-13 relative,
-    # round-off eps * max|beta| z / h with max|beta| ~ 2e2 rad/m, z = 0.3 m: ~ 1e-8
-    # relative to J' = O(1). Tolerance 1e-6 relative (two decades margin).
+    # Central difference, step $h=10^{-6}$: truncation $h^2J'''/6\sim10^{-13}$ relative,
+    # round-off $\varepsilon\max|\beta|z/h$ with $\max|\beta|\sim2\times10^2$ rad/m,
+    # $z=0.3$ m: $\sim10^{-8}$
+    # relative to $J'=O(1)$. Tolerance 1e-6 relative (two decades margin).
     h = 1e-6
     fd = (float(table(P0 + h)) - float(table(P0 - h))) / (2 * h)
     assert abs(g - fd) < 1e-6 * abs(fd)

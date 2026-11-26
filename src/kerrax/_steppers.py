@@ -29,20 +29,26 @@ from jax import Array
 
 from kerrax._nonlinear import nonlinear_operator
 
-# Embedded third-order weights of the five RK4IP stages (the stage k_5 is the
-# first-same-as-last evaluation at the new point).
+# Weights of the five RK4IP stages $(k_1,\dots,k_5)$, the fifth being the
+# first-same-as-last evaluation at the new point. In the interaction picture
+# the fourth-order solution uses $b$ (only $k_1,\dots,k_4$, through the
+# propagator factors of the step), the embedded third-order one uses
+# $\hat b$, and the error estimate is $e=\sum_i(b_i-\hat b_i)k_i$, in which
+# only $k_4$ and $k_5$ survive.
+SOLUTION_WEIGHTS = (1 / 6, 1 / 3, 1 / 3, 1 / 6, 0.0)
 EMBEDDED_WEIGHTS = (1 / 6, 1 / 3, 1 / 3, 1 / 15, 1 / 10)
+_ERROR_K4, _ERROR_K5 = (SOLUTION_WEIGHTS[i] - EMBEDDED_WEIGHTS[i] for i in (3, 4))
 
 
 class Medium(NamedTuple):
     """The arrays that define the right-hand side on a grid (a pytree)."""
 
-    linear: Array  # \hat D(\Omega_k), (N,) complex, 1/m
+    linear: Array  # $\hat D(\Omega_k)$, ``(N,)`` complex, 1/m
     gamma: Array  # complex 0-d, 1/(W m)
-    fraction: Array | None  # Raman fraction f_R (0-d) or None
-    raman_transfer: Array | None  # \tilde H_R(\Omega_k), (N,), or None
+    fraction: Array | None  # Raman fraction $f_R$ (0-d) or ``None``
+    raman_transfer: Array | None  # $\tilde H_R(\Omega_k)$, ``(N,)``, or ``None``
     tau_shock: Array  # 0-d, s
-    offset_omega: Array  # \Omega_k, (N,), rad/s
+    offset_omega: Array  # $\Omega_k$, ``(N,)``, rad/s
 
 
 def nonlinear(medium: Medium) -> Callable[[Array], Array]:
@@ -61,6 +67,34 @@ def nonlinear(medium: Medium) -> Callable[[Array], Array]:
     return apply
 
 
+def rk4ip_step_fsal(
+    spectrum: Array, h: Array, medium: Medium, n0: Array | None = None
+) -> tuple[Array, Array, Array]:
+    r"""One RK4IP step with its error estimate and the evaluation at the new point.
+
+    Args:
+        spectrum: $\tilde A_n$.
+        h: Step length in m.
+        medium: The right-hand side arrays.
+        n0: $\hat N(\tilde A_n)$ when it is known (the previous step's third
+            return value), which saves one evaluation; computed when ``None``.
+
+    Returns:
+        $(\tilde A_{n+1},e,\hat N(\tilde A_{n+1}))$ with $e=\sum_i(b_i-\hat
+        b_i)k_i=(k_4-k_5)/10$ and $k_5=h\hat N(\tilde A_{n+1})$.
+    """
+    nl = nonlinear(medium)
+    half = jnp.exp(medium.linear * (h / 2))
+    ai = half * spectrum
+    k1 = half * (h * (nl(spectrum) if n0 is None else n0))
+    k2 = h * nl(ai + k1 / 2)
+    k3 = h * nl(ai + k2 / 2)
+    k4 = h * nl(half * (ai + k3))
+    new = half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
+    n_new = nl(new)
+    return new, _ERROR_K4 * k4 + _ERROR_K5 * (h * n_new), n_new
+
+
 def rk4ip_step(
     spectrum: Array, h: Array, medium: Medium, *, with_error: bool = False
 ) -> Array | tuple[Array, Array]:
@@ -69,6 +103,9 @@ def rk4ip_step(
     Returns $\tilde A_{n+1}$, or $(\tilde A_{n+1},e)$ with
     $e=(k_4-k_5)/10$ when ``with_error``.
     """
+    if with_error:
+        new, e, _ = rk4ip_step_fsal(spectrum, h, medium)
+        return new, e
     nl = nonlinear(medium)
     half = jnp.exp(medium.linear * (h / 2))
     ai = half * spectrum
@@ -76,11 +113,7 @@ def rk4ip_step(
     k2 = h * nl(ai + k1 / 2)
     k3 = h * nl(ai + k2 / 2)
     k4 = h * nl(half * (ai + k3))
-    new = half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
-    if not with_error:
-        return new
-    k5 = h * nl(new)
-    return new, (k4 - k5) / 10
+    return half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
 
 
 def _split_step(spectrum: Array, h: Array, medium: Medium) -> Array:
