@@ -14,6 +14,12 @@ from importlib.metadata import PackageNotFoundError, version  # noqa: E402
 
 from kerrax import conventions  # noqa: E402
 from kerrax._grid import Grid  # noqa: E402
+from kerrax._propagate import (  # noqa: E402
+    PropagationResult,
+    SolverOptions,
+    StepSchedule,
+    propagate,
+)
 from kerrax._pulses import gaussian_pulse, sech_pulse  # noqa: E402
 from kerrax._raman import (  # noqa: E402
     DampedOscillator,
@@ -44,9 +50,12 @@ __all__ = [
     "HollenbeckCantrell",
     "LinAgrawal",
     "PropagationError",
+    "PropagationResult",
     "RamanResponse",
     "RamanWindowWarning",
     "SampledRaman",
+    "SolverOptions",
+    "StepSchedule",
     "Tabulated",
     "Waveguide",
     "__version__",
@@ -55,6 +64,7 @@ __all__ = [
     "dispersion_length",
     "gaussian_pulse",
     "nonlinear_length",
+    "propagate",
     "sech_pulse",
     "soliton_order",
     "soliton_peak_power",

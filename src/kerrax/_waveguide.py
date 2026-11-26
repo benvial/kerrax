@@ -2,7 +2,6 @@
 
 import math
 from dataclasses import dataclass
-from importlib import import_module
 
 import jax.numpy as jnp
 import numpy as np
@@ -12,6 +11,7 @@ from jax.typing import ArrayLike
 
 from kerrax._grid import Grid
 from kerrax._pytree import register_fields
+from kerrax._raman import RamanResponse
 from kerrax._tabulated import Tabulated
 
 # Relative disagreement of the waveguide's and the grid's carrier above which
@@ -70,15 +70,7 @@ def _checked_gamma(gam):
 
 
 def _check_raman(raman) -> None:
-    if raman is None:
-        return
-    # imported lazily: the Raman module itself builds on the grid and waveguide
-    # modules, and until it exists nothing is a valid response
-    try:
-        response = import_module("kerrax._raman").RamanResponse
-    except (ImportError, AttributeError):
-        response = ()
-    if not isinstance(raman, response):
+    if raman is not None and not isinstance(raman, RamanResponse):
         raise TypeError(
             f"raman must be a RamanResponse (or None), got {type(raman).__name__}."
         )
@@ -144,7 +136,7 @@ class Waveguide:
     dispersion: Array | Tabulated
     gamma: Array | Tabulated
     alpha: Array | Tabulated = 0.0  # ty: ignore[invalid-assignment]
-    raman: object = None
+    raman: RamanResponse | None = None
     shock_time: Array | None = None
     carrier_frequency: float | None = None
 
@@ -172,7 +164,7 @@ class Waveguide:
         ):
             object.__setattr__(self, name, value)
 
-    def check_grid(self, grid: Grid) -> None:
+    def _check_grid(self, grid: Grid) -> None:
         r"""Raise ``ValueError`` if ``grid`` does not suit this waveguide.
 
         The carrier must agree to $10^{-9}$ relative when ``carrier_frequency``
@@ -200,9 +192,9 @@ class Waveguide:
                         "carrier. Extend the table or move the grid carrier."
                     )
 
-    def gamma_at_carrier(self, grid: Grid) -> Array:
+    def _gamma_at_carrier(self, grid: Grid) -> Array:
         r"""The nonlinear coefficient $\gamma(\omega_0)$ (0-d) on ``grid``."""
-        self.check_grid(grid)
+        self._check_grid(grid)
         if isinstance(self.gamma, Tabulated):
             return self.gamma(grid.omega0)
         return self.gamma
@@ -216,7 +208,7 @@ class Waveguide:
         $\hat D=i[\beta(\omega_0+\Omega)-\beta(\omega_0)-\beta_1\Omega]
         -\alpha(\omega_0+\Omega)/2$ with $\beta_1=\beta'(\omega_0)$.
         """
-        self.check_grid(grid)
+        self._check_grid(grid)
         om = jnp.asarray(grid.offset_omega)
         if isinstance(self.dispersion, Tabulated):
             tab = self.dispersion

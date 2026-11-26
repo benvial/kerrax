@@ -184,7 +184,7 @@ def test_carrier_outside_a_table_is_an_error():
         kx.Waveguide(dispersion=tab, gamma=0.1).linear_operator(GRID)
     wg = kx.Waveguide(dispersion=np.zeros(0), gamma=kx.Tabulated(w, np.ones(8)))
     with pytest.raises(ValueError, match="outside the gamma table"):
-        wg.gamma_at_carrier(GRID)
+        wg._gamma_at_carrier(GRID)
     # a loss table narrower than the grid, not containing omega_0, is fine
     kx.Waveguide(dispersion=np.zeros(0), gamma=0.1, alpha=tab).linear_operator(GRID)
 
@@ -194,7 +194,7 @@ def test_tabulated_gamma_is_read_at_the_carrier():
     w = w0 * np.linspace(0.8, 1.2, 9)
     gam = (1 + 0.5 * np.linspace(-1, 1, 9)) * (1 + 0.1j)
     wg = kx.Waveguide(dispersion=np.zeros(0), gamma=kx.Tabulated(w, gam))
-    assert complex(wg.gamma_at_carrier(GRID)) == pytest.approx(1 + 0.1j, rel=1e-13)
+    assert complex(wg._gamma_at_carrier(GRID)) == pytest.approx(1 + 0.1j, rel=1e-13)
 
 
 def test_validation_errors():
@@ -211,8 +211,9 @@ def test_validation_errors():
         kx.Waveguide(
             dispersion=DUDLEY, gamma=1.0, alpha=kx.Tabulated(w, np.ones(5) + 1j)
         )
-    # raman=None only here: the Raman response classes arrive with the Raman module
     assert kx.Waveguide(dispersion=DUDLEY, gamma=1.0, raman=None).raman is None
+    resp = kx.DampedOscillator()
+    assert kx.Waveguide(dispersion=DUDLEY, gamma=1.0, raman=resp).raman is resp
     with pytest.raises(TypeError, match="RamanResponse"):
         kx.Waveguide(dispersion=DUDLEY, gamma=1.0, raman="debye")
 

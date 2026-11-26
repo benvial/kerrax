@@ -33,8 +33,8 @@ def nonlinear_operator(
     spectrum: ArrayLike,
     *,
     gamma: ArrayLike,
-    fraction: ArrayLike,
-    raman_transfer: ArrayLike,
+    fraction: ArrayLike | None,
+    raman_transfer: ArrayLike | None,
     tau_shock: ArrayLike,
     offset_omega: ArrayLike,
 ) -> Array:
@@ -45,7 +45,8 @@ def nonlinear_operator(
         gamma: Complex nonlinear coefficient $\gamma$ in 1/(W m).
         fraction: Raman fraction $f_R$, applied to $\mathrm{Re}\,\gamma$ only.
         raman_transfer: $\tilde H_R(\Omega_k)$ in the same order, with
-            $\tilde H_R(0)=1$.
+            $\tilde H_R(0)=1$, or ``None`` for no Raman response (the
+            convolution is then skipped and ``fraction`` is ignored).
         tau_shock: Shock time in s; 0 switches self-steepening off.
         offset_omega: Offset angular frequency $\Omega_k$ in rad/s.
 
@@ -57,7 +58,11 @@ def nonlinear_operator(
     re_g = gamma.real
     a = jnp.fft.fft(s, axis=-1)
     p = jnp.abs(a) ** 2
-    conv = jnp.fft.fft(raman_transfer * jnp.fft.ifft(p, axis=-1), axis=-1)
-    g_e = (1.0 - fraction) * re_g + 1j * gamma.imag
-    nl = a * (g_e * p + fraction * re_g * conv)
+    if raman_transfer is None:
+        nl = a * (gamma * p)
+    else:
+        fraction = jnp.asarray(fraction)
+        conv = jnp.fft.fft(raman_transfer * jnp.fft.ifft(p, axis=-1), axis=-1)
+        g_e = (1.0 - fraction) * re_g + 1j * gamma.imag
+        nl = a * (g_e * p + fraction * re_g * conv)
     return 1j * shock_factor(tau_shock, offset_omega) * jnp.fft.ifft(nl, axis=-1)

@@ -136,3 +136,15 @@ def test_window_warning_iff_short():
             return r.tau2
 
         f(si)
+
+
+def test_no_raman_transfer_skips_the_convolution():
+    rng = np.random.default_rng(1)
+    s = rng.normal(size=256) + 1j * rng.normal(size=256)
+    om = np.asarray(kx.Grid(256, 1e-12, 1550e-9).offset_omega)
+    kw = {"gamma": 0.1 + 0.02j, "tau_shock": 1e-15, "offset_omega": om}
+    none = nonlinear_operator(s, fraction=None, raman_transfer=None, **kw)
+    zero = nonlinear_operator(s, fraction=0.0, raman_transfer=np.ones(256), **kw)
+    # R: the same mathematics with and without a (vanishing) convolution term;
+    # a few FFTs, eps log2(N) each, x10, relative to the peak.
+    assert np.max(np.abs(none - zero)) < 1e-14 * np.max(np.abs(zero))
