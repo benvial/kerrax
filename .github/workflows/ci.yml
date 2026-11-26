@@ -1,0 +1,74 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches:
+    - main
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # a push cancels the push run before it, never an on-demand one
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+env:
+  UV_VERSION: "0.13.1"
+jobs:
+  lint:
+    name: lint and types
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: astral-sh/setup-uv@v6
+      with:
+        version: ${{ env.UV_VERSION }}
+        python-version: "3.12"
+        enable-cache: true
+    - name: Install
+      run: uv sync --locked
+    - name: Ruff format
+      run: uv run ruff format --check .
+    - name: Ruff
+      run: uv run ruff check --no-fix .
+    - name: ty
+      run: uv run ty check
+
+  test:
+    name: unit (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macos-latest is arm64; Intel macOS is unsupported (no jaxlib wheel).
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12", "3.13"]
+    steps:
+    - uses: actions/checkout@v6
+    - uses: astral-sh/setup-uv@v6
+      with:
+        version: ${{ env.UV_VERSION }}
+        python-version: ${{ matrix.python }}
+        enable-cache: true
+    - name: Install
+      run: uv sync --locked
+    - name: Unit tier
+      run: uv run pytest -m unit
+
+  lowest:
+    # The floors pyproject.toml declares (JAX's, NumPy's): the lock carries the
+    # newest, so without this job nothing checks them.
+    name: unit, lowest direct dependencies (ubuntu, py3.12)
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: astral-sh/setup-uv@v6
+      with:
+        version: ${{ env.UV_VERSION }}
+        python-version: "3.12"
+    - name: Install
+      # Resolving lowest rewrites uv.lock; put it back.
+      run: |
+        uv sync --resolution lowest-direct
+        git checkout -- uv.lock
+    - name: Unit tier
+      run: uv run --no-sync pytest -m unit

@@ -1,0 +1,24 @@
+# kerrax maintenance recipes (https://just.systems); `just` lists them.
+
+set shell := ["bash", "-eo", "pipefail", "-c"]
+
+# List the recipes.
+default:
+    @just --list
+
+# Check the style: formatting and lint, changing nothing.
+lint:
+    uv run ruff format --check .
+    uv run ruff check --no-fix .
+
+# Format the code in place.
+format:
+    uv run ruff format .
+
+# Type-check the package.
+ty:
+    uv run ty check
+
+# Run the unit tier, or the pytest arguments given.
+test *args:
+    uv run pytest {{ args if args != "" else "-m unit" }}
