@@ -22,3 +22,7 @@ ty:
 # Run the unit tier, or the pytest arguments given.
 test *args:
     if [ -z "{{ args }}" ]; then uv run pytest -m unit -n 4; else uv run pytest {{ args }}; fi
+
+# Run the verification tier (about ten minutes), or the pytest arguments given.
+verify *args:
+    uv run pytest -m verification {{ args }}
