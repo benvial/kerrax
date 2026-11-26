@@ -1,0 +1,27 @@
+name: Verification
+# Convergence, supercontinuum and gradient tests (about ten minutes): too slow
+# for every pull request, so weekly and on demand.
+on:
+  schedule:
+  - cron: "0 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  UV_VERSION: "0.13.1"
+jobs:
+  verification:
+    name: verification tier (ubuntu, py3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+    - uses: actions/checkout@v6
+    - uses: astral-sh/setup-uv@v6
+      with:
+        version: ${{ env.UV_VERSION }}
+        python-version: "3.12"
+        enable-cache: true
+    - name: Install
+      run: uv sync --locked
+    - name: Verification tier
+      run: uv run pytest -m verification
