@@ -1,6 +1,7 @@
 """Propagation of an envelope along a waveguide."""
 
 import dataclasses
+import functools
 from dataclasses import dataclass
 from typing import Literal
 
@@ -11,6 +12,7 @@ from jax import Array
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
+from kerrax import _planner
 from kerrax._grid import Grid
 from kerrax._pytree import register_fields
 from kerrax._raman import check_raman_window
@@ -18,6 +20,7 @@ from kerrax._replay import replay
 from kerrax._steppers import METHODS, Medium
 from kerrax._tabulated import Tabulated
 from kerrax._waveguide import Waveguide
+from kerrax.errors import PropagationError
 
 _METHODS = tuple(METHODS)
 
@@ -232,6 +235,138 @@ def _checked_z(z: ArrayLike) -> Array:
     return arr
 
 
+def _check_schedule(schedule: StepSchedule, options: SolverOptions, zs: Array):
+    if schedule.method != options.method:
+        raise ValueError(
+            f"the schedule was built for method {schedule.method!r} but "
+            f"options.method is {options.method!r}."
+        )
+    want = (zs.shape[0], options.max_steps)
+    if schedule.fractions.shape != want:
+        raise ValueError(
+            f"schedule.fractions has shape {schedule.fractions.shape}, expected "
+            f"(len(z), options.max_steps) = {want}."
+        )
+
+
+@functools.partial(jax.custom_jvp, nondiff_argnums=(5,))
+def _field(  # noqa: PLR0917 (custom_jvp wants positional arguments)
+    spectrum0: Array,
+    segment_lengths: Array,
+    medium: Medium,
+    fractions: Array,
+    planned: Array,
+    method: str,
+) -> Array:
+    """The planner's own field; differentiation replays the frozen schedule.
+
+    A call that is not differentiated costs one pass (the planner's), a
+    derivative costs the planner plus the replay. The planner's field and the
+    replay's agree to round-off, not bitwise.
+    """
+    del spectrum0, segment_lengths, medium, fractions, method
+    return planned
+
+
+@_field.defjvp
+def _field_jvp(method, primals, tangents):
+    spectrum0, segment_lengths, medium, fractions, planned = primals
+    t_spectrum0, t_lengths, t_medium = tangents[:3]
+    _, tangent = jax.jvp(
+        lambda s, d, m: replay(s, d, fractions, m, method),
+        (spectrum0, segment_lengths, medium),
+        (t_spectrum0, t_lengths, t_medium),
+    )
+    # where the planner failed its field is NaN; so is the derivative
+    tangent = jnp.where(jnp.isfinite(planned), tangent, jnp.nan + 1j * jnp.nan)
+    return planned, tangent
+
+
+def _failure_message(code: int, segment: int, zs: np.ndarray, max_steps: int) -> str:
+    start = float(zs[segment - 1]) if segment > 0 else 0.0
+    end = float(zs[segment])
+    where = f"segment {segment} (z from {start:.6g} m to {end:.6g} m)"
+    if code == _planner.DECREASING:
+        return (
+            f"z decreases at {where}: the propagation positions must be nondecreasing."
+        )
+    cause = {
+        _planner.BUDGET: f"the step budget max_steps={max_steps} ran out in {where}",
+        _planner.FLOOR: f"the step size reached its floor in {where}",
+        _planner.NON_FINITE: f"the error estimate is not finite in {where}",
+    }[code]
+    remedy = "Raise max_steps, loosen rtol, or add z positions to split the segment"
+    if code == _planner.NON_FINITE:
+        remedy += "; check the input envelope and the waveguide for NaN or overflow"
+    return f"{cause}. {remedy}."
+
+
+def _raise_on_failure(code, segment, zs, max_steps):
+    if int(code) != _planner.OK:
+        raise PropagationError(
+            _failure_message(int(code), int(segment), np.asarray(zs), max_steps)
+        )
+
+
+@functools.partial(jax.jit, static_argnames=("grid", "method", "max_steps", "callback"))
+def _plan_and_replay(
+    envelope, waveguide, zs, rtol, atol, *, grid, method, max_steps, callback
+):
+    medium = _medium(waveguide, grid)
+    spectrum0 = jnp.fft.ifft(envelope)
+    dz = jnp.diff(zs, prepend=0.0)
+    p = _planner.plan(
+        spectrum0,
+        zs,
+        medium,
+        method,
+        rtol=rtol,
+        atol=atol,
+        max_steps=max_steps,
+    )
+    if callback:
+        jax.debug.callback(_raise_on_failure, p.code, p.segment, zs, max_steps)
+    spectra = _field(spectrum0, dz, medium, p.fractions, p.snapshots, method)
+    schedule = StepSchedule(
+        fractions=p.fractions, accepted=p.accepted, rejected=p.rejected, method=method
+    )
+    return jnp.fft.fft(spectra, axis=-1), schedule, p.code, p.segment
+
+
+def _propagate_planned(
+    envelope: Array, waveguide: Waveguide, grid: Grid, zs: Array, options: SolverOptions
+) -> PropagationResult:
+    traced = any(
+        isinstance(leaf, Tracer)
+        for leaf in jax.tree_util.tree_leaves((envelope, waveguide, zs))
+    )
+    # Traced, a failure can only surface from a callback; eagerly the result is
+    # inspected here and raised as a plain exception.
+    env, schedule, code, segment = _plan_and_replay(
+        envelope,
+        waveguide,
+        zs,
+        jnp.asarray(options.rtol, dtype=jnp.float64),
+        jnp.asarray(options.atol, dtype=jnp.float64),
+        grid=grid,
+        method=options.method,
+        max_steps=options.max_steps,
+        callback=traced and options.throw,
+    )
+    if not traced and options.throw and int(code) != _planner.OK:
+        raise PropagationError(
+            _failure_message(int(code), int(segment), np.asarray(zs), options.max_steps)
+        )
+    return PropagationResult(
+        z=zs,
+        envelope=env,
+        grid=grid,
+        schedule=schedule,
+        success=code == _planner.OK,
+        dispersion_band=_band_of(waveguide),
+    )
+
+
 def propagate(
     envelope: ArrayLike,
     waveguide: Waveguide,
@@ -264,7 +399,11 @@ def propagate(
         RuntimeError: double precision was switched off after import.
         ValueError: bad envelope shape, bad ``z``, or a schedule whose method
             or shape does not match.
-        NotImplementedError: no ``schedule`` was given.
+        PropagationError: the planner failed (``throw=True``): step budget
+            exhausted, step floor reached, non-finite error estimate, or a
+            traced ``z`` that decreases. Eagerly this is a clean exception; under
+            ``jit``, ``grad`` or ``vmap`` it is raised from a callback and
+            JAX re-raises it as a ``JaxRuntimeError`` carrying the message.
     """
     if not jax.config.jax_enable_x64:
         raise RuntimeError(
@@ -280,24 +419,12 @@ def propagate(
             f"point), got {env.shape}."
         )
     zs = _checked_z(z)
-    if schedule is None:
-        raise NotImplementedError(
-            "propagate needs a schedule for now: the adaptive planner is not "
-            "available yet."
-        )
-    if schedule.method != options.method:
-        raise ValueError(
-            f"the schedule was built for method {schedule.method!r} but "
-            f"options.method is {options.method!r}."
-        )
-    want = (zs.shape[0], options.max_steps)
-    if schedule.fractions.shape != want:
-        raise ValueError(
-            f"schedule.fractions has shape {schedule.fractions.shape}, expected "
-            f"(len(z), options.max_steps) = {want}."
-        )
+    if schedule is not None:
+        _check_schedule(schedule, options, zs)
     if waveguide.raman is not None:
         check_raman_window(waveguide.raman, grid)
+    if schedule is None:
+        return _propagate_planned(env, waveguide, grid, zs, options)
     medium = _medium(waveguide, grid)
     dz = jnp.diff(zs, prepend=0.0)
     spectra = replay(jnp.fft.ifft(env), dz, schedule.fractions, medium, options.method)
