@@ -17,14 +17,25 @@ import numpy as np
 from jax import Array
 from jax.core import Tracer
 
+from kerrax._format import number, quantity
 from kerrax._grid import Grid
 from kerrax._pytree import register_fields
 from kerrax.errors import RamanWindowWarning
 
 
 def _positive(name: str, value) -> None:
+    if np.ndim(value) != 0:
+        raise ValueError(
+            f"{name} must be a positive scalar (seconds), got shape {np.shape(value)}."
+        )
     if not isinstance(value, Tracer) and not float(value) > 0:
         raise ValueError(f"{name} must be positive (seconds), got {value!r}.")
+
+
+def _as_float64(obj, *names: str) -> None:
+    """Cast the named fields of a frozen dataclass to float64 arrays."""
+    for n in names:
+        object.__setattr__(obj, n, jnp.asarray(getattr(obj, n), dtype=jnp.float64))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,6 +51,9 @@ class RamanResponse(ABC):
     """
 
     fraction: float
+
+    def __post_init__(self):
+        _as_float64(self, "fraction")
 
     def replace(self, **changes):
         """A copy with some fields changed."""
@@ -61,7 +75,7 @@ class RamanResponse(ABC):
 
 
 def _damped(omega, tau1, tau2):
-    # Blow-Wood: (tau1^2 + tau2^2) / (tau1^2 (1 - i W tau2)^2 + tau2^2).
+    # Blow-Wood: $(\tau_1^2+\tau_2^2)/(\tau_1^2(1-i\Omega\tau_2)^2+\tau_2^2)$.
     return (tau1**2 + tau2**2) / (tau1**2 * (1.0 - 1j * omega * tau2) ** 2 + tau2**2)
 
 
@@ -84,6 +98,14 @@ class DampedOscillator(RamanResponse):
     def __post_init__(self):
         _positive("tau1", self.tau1)
         _positive("tau2", self.tau2)
+        _as_float64(self, "fraction", "tau1", "tau2")
+
+    def __repr__(self) -> str:
+        return (
+            f"DampedOscillator(fraction={number(self.fraction)}, "
+            f"tau1={quantity(self.tau1, 1e15, 'fs')}, "
+            f"tau2={quantity(self.tau2, 1e15, 'fs')})"
+        )
 
     def transfer_function(self, grid: Grid) -> Array:
         return _damped(jnp.asarray(grid.offset_omega), self.tau1, self.tau2)
@@ -114,6 +136,15 @@ class LinAgrawal(RamanResponse):
     def __post_init__(self):
         for n in ("tau1", "tau2", "tau_b"):
             _positive(n, getattr(self, n))
+        _as_float64(self, "fraction", "tau1", "tau2", "tau_b", "f_b")
+
+    def __repr__(self) -> str:
+        return (
+            f"LinAgrawal(fraction={number(self.fraction)}, "
+            f"tau1={quantity(self.tau1, 1e15, 'fs')}, "
+            f"tau2={quantity(self.tau2, 1e15, 'fs')}, "
+            f"tau_b={quantity(self.tau_b, 1e15, 'fs')}, f_b={number(self.f_b)})"
+        )
 
     def transfer_function(self, grid: Grid) -> Array:
         w = jnp.asarray(grid.offset_omega)
@@ -122,7 +153,7 @@ class LinAgrawal(RamanResponse):
 
     @property
     def raman_time(self):
-        # int t h_b dt = 0, so only the oscillator term contributes.
+        # $\int t\,h_b\,\mathrm dt=0$, so only the oscillator term contributes.
         return self.fraction * (1.0 - self.f_b) * _damped_moment(self.tau1, self.tau2)
 
     @property
@@ -214,7 +245,7 @@ def _sampled_transfer(h: Array, grid: Grid) -> Array:
     r"""Trapezoid-weighted transform of samples at $t_n=n\Delta t$, self-normalised."""
     n = grid.n_points
     w = jnp.ones(n).at[0].set(0.5)
-    # $\\Delta t\\sum_n w_n h_n e^{+i\\Omega_k t_n}$ is N dt ifft(w h).
+    # $\Delta t\sum_n w_n h_n e^{+i\Omega_k t_n}$ is $N\Delta t\,\mathrm{ifft}(w h)$.
     raw = n * grid.dt * jnp.fft.ifft(w * h)
     return raw / raw[0]
 
@@ -229,6 +260,12 @@ class HollenbeckCantrell(RamanResponse):
     """
 
     fraction: float = 0.18
+
+    def __repr__(self) -> str:
+        return (
+            f"HollenbeckCantrell(fraction={number(self.fraction)}, 13 modes, "
+            f"decay time {self.decay_time * 1e15:.6g} fs)"
+        )
 
     def transfer_function(self, grid: Grid) -> Array:
         t = np.arange(grid.n_points) * grid.dt
@@ -255,6 +292,17 @@ class SampledRaman(RamanResponse):
 
     samples: Array
     dt: float
+
+    def __post_init__(self):
+        _as_float64(self, "fraction", "samples")
+        object.__setattr__(self, "dt", float(self.dt))
+
+    def __repr__(self) -> str:
+        return (
+            f"SampledRaman(fraction={number(self.fraction)}, "
+            f"samples=shape {tuple(jnp.shape(self.samples))}, "
+            f"dt={self.dt * 1e15:.6g} fs)"
+        )
 
     def transfer_function(self, grid: Grid) -> Array:
         if abs(self.dt - grid.dt) > 1e-12 * grid.dt:

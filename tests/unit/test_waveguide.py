@@ -11,7 +11,7 @@ import kerrax as kx
 EPS = np.finfo(np.float64).eps
 C = 299792458.0
 
-# Dudley et al. (2006) coefficients about 835 nm, beta_2 .. beta_10 in s^k/m.
+# Dudley et al. (2006) coefficients about 835 nm, $\beta_2,\dots,\beta_{10}$ in s$^k$/m.
 DUDLEY = np.array(
     [
         -11.830e-27,
@@ -46,8 +46,9 @@ def test_taylor_operator_matches_exact_rational_evaluation():
     idx = np.linspace(0, GRID.n_points - 1, 64).astype(int)
     for i in idx:
         tot, absum = exact_taylor_phase(DUDLEY, om[i])
-        # B: Horner bound |dD| <= (2n+2) eps sum_k |beta_k Omega^k / k!| with
-        # n = 10 the highest power (the measured constant is 1.9 eps sum).
+        # B: Horner bound $|\delta D|\le(2n+2)\varepsilon\sum_k|\beta_k\Omega^k/k!|$
+        # with
+        # $n=10$ the highest power (the measured constant is $1.9\varepsilon\sum$).
         bound = (2 * 10 + 2) * EPS * float(absum)
         assert abs(d[i].imag - float(tot)) <= bound
         # exact: -alpha/2 is one subtraction of the float input, no rounding
@@ -59,21 +60,25 @@ def test_loss_part_of_the_propagator():
     d = wg.linear_operator(GRID)
     z = 1.0
     power = np.abs(np.asarray(jnp.exp(d * z))) ** 2
-    # R: the modulus of exp(i phi) is cos^2 + sin^2 to ~eps whatever phi is,
-    # and exp(-alpha z) to ~eps: 1e-14 relative, as for 2n+2 = 22 operations.
+    # R: the modulus of $e^{i\varphi}$ is $\cos^2+\sin^2$ to $\sim\varepsilon$ whatever
+    # $\varphi$ is,
+    # and $e^{-\alpha z}$ to $\sim\varepsilon$: $10^{-14}$ relative, as for $2n+2=22$
+    # operations.
     assert np.max(np.abs(power / math.exp(-0.7 * z) - 1)) < 1e-14
 
 
 def test_empty_taylor_is_pure_loss_and_no_dispersion():
     wg = kx.Waveguide(dispersion=np.zeros(0), gamma=1.0, alpha=kx.alpha_from_db(3.0))
     d = np.asarray(wg.linear_operator(GRID))
-    # exact: no phase terms; the real part is -alpha/2 with alpha = 0.3 ln 10 for 3 dB/m
+    # exact: no phase terms; the real part is -alpha/2 with $\alpha=0.3\ln10$ for 3 dB/m
     assert np.all(d.imag == 0)
-    assert np.all(d.real == -0.5 * math.log(10) * 0.3)
+    # R: alpha_from_db is one product and the expected value another sequence
+    # of three: each rounds once, so 4 eps relative.
+    assert np.all(np.abs(d.real / (-0.5 * math.log(10) * 0.3) - 1) <= 4 * EPS)
 
 
 def test_alpha_from_db():
-    # 10 dB/m is a factor ten in power per metre: exp(-alpha) = 0.1
+    # 10 dB/m is a factor ten in power per metre: $e^{-\alpha}=0.1$
     assert float(jnp.exp(-kx.alpha_from_db(10.0))) == pytest.approx(0.1, rel=4 * EPS)
 
 
@@ -99,7 +104,8 @@ def test_table_operator_removes_frame_and_matches_taylor_of_a_polynomial():
     inside = np.abs(om) < 0.4 * w0
     a = np.asarray(wg_t.linear_operator(GRID)).imag[inside]
     b = np.asarray(wg_p.linear_operator(GRID)).imag[inside]
-    # R: cubic spline error ~ 10 eps max|beta| plus the frame subtraction; the
+    # R: cubic spline error $\sim10\varepsilon\max|\beta|$ plus the frame subtraction;
+    # the
     # phase scale is max|beta| ~ 1e7 /m, margin x100.
     assert np.max(np.abs(a - b)) < 1e3 * EPS * np.max(np.abs(cubic))
 
@@ -122,7 +128,7 @@ def test_table_operator_continues_linearly_and_holds_alpha():
     sorted_idx = np.argsort(GRID.offset_omega)
     ph = d.imag[sorted_idx][beyond[sorted_idx]]
     dd = np.diff(ph, 2)
-    # R: second difference of ~1e7 rad/m values: 4 eps * 1e7 * margin 100
+    # R: second difference of ~1e7 rad/m values: $4\varepsilon\cdot10^7\cdot$ margin 100
     assert np.max(np.abs(dd)) < 400 * EPS * np.max(np.abs(ph)) + 1e-30
     assert tab.band == (w[0], w[-1])
 
@@ -157,11 +163,12 @@ def test_table_gradient_through_waveguide():
 
     g = np.asarray(jax.grad(f)(jnp.asarray(beta)))
     k = 25
-    h = 1e3  # rad/m; central-difference truncation h^2 (1e-9)^3 ~ 1e-21
+    h = 1e3  # rad/m; central-difference truncation $h^2(10^{-9})^3\sim10^{-21}$
     e = np.zeros_like(beta)
     e[k] = h
     fd = (f(jnp.asarray(beta + e)) - f(jnp.asarray(beta - e))) / (2 * h)
-    # R: the sum of 8192 terms, each ~eps: 8192 * eps / h ... relative 1e-6 of |fd|
+    # R: the sum of 8192 terms, each $\sim\varepsilon$: $8192\,\varepsilon/h$, relative
+    # $10^{-6}$ of $|\mathrm{fd}|$
     assert abs(g[k] - float(fd)) < 1e-6 * max(abs(float(fd)), 1e-12)
 
 

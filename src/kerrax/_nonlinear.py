@@ -62,7 +62,10 @@ def nonlinear_operator(
         nl = a * (gamma * p)
     else:
         fraction = jnp.asarray(fraction)
-        conv = jnp.fft.fft(raman_transfer * jnp.fft.ifft(p, axis=-1), axis=-1)
+        # $h_R*|A|^2$ is real, but the closed-form $\tilde H_R$ is not Hermitian
+        # at the Nyquist bin, so the transform carries an imaginary part of
+        # about $10^{-14}$ there that would break the symmetry of the scheme.
+        conv = jnp.fft.fft(raman_transfer * jnp.fft.ifft(p, axis=-1), axis=-1).real
         g_e = (1.0 - fraction) * re_g + 1j * gamma.imag
         nl = a * (g_e * p + fraction * re_g * conv)
     return 1j * shock_factor(tau_shock, offset_omega) * jnp.fft.ifft(nl, axis=-1)

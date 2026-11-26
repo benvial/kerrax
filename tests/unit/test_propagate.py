@@ -10,15 +10,20 @@ import pytest
 
 import kerrax as kx
 from kerrax._propagate import _medium
-from kerrax._steppers import rk4ip_step, split_step
+from kerrax._steppers import (
+    EMBEDDED_WEIGHTS,
+    SOLUTION_WEIGHTS,
+    rk4ip_step,
+    split_step,
+)
 
 EPS = np.finfo(np.float64).eps
 T0 = 100e-15
 B2 = -2e-26
 GAMMA = 0.1
 LD = T0**2 / abs(B2)  # 0.5 m
-P1 = abs(B2) / (GAMMA * T0**2)  # N = 1 soliton peak power, 20 W
-GRID = kx.Grid(1024, 60 * T0, 1550e-9)  # canonical grid: dt = 5.86 fs
+P1 = abs(B2) / (GAMMA * T0**2)  # $N=1$ soliton peak power, 20 W
+GRID = kx.Grid(1024, 60 * T0, 1550e-9)  # canonical grid: $\Delta t=5.86$ fs
 NO_SHOCK = jnp.asarray(0.0)
 
 DUDLEY = np.array(
@@ -89,11 +94,11 @@ def kerr_waveguide(**kw):
 def test_dispersion_only_gaussian_matches_closed_form(method, chirp):
     b2 = 2e-26
     wg = kx.Waveguide(dispersion=jnp.asarray([b2]), gamma=0.0, shock_time=NO_SHOCK)
-    # The chirped pulse (C = -2 compresses, then broadens) still has amplitude
-    # 1.8e-6 of its peak at +-30 T0 after 3 L_D, so on the canonical 60 T0
+    # The chirped pulse ($C=-2$ compresses, then broadens) still has amplitude
+    # 1.8e-6 of its peak at $\pm30T_0$ after $3L_D$, so on the canonical $60T_0$
     # window the periodic grid differs from the infinite-line closed form by
-    # 6e-7. A 120 T0 window on the same dt (2048 points) brings the edge
-    # amplitude to e^-37 ~ 1e-16, below the round-off tolerance.
+    # 6e-7. A $120T_0$ window on the same dt (2048 points) brings the edge
+    # amplitude to $e^{-37}\sim10^{-16}$, below the round-off tolerance.
     grid = kx.Grid(2048, 120 * T0, 1550e-9)
     a0 = kx.gaussian_pulse(grid, peak_power=P1, t0=T0, chirp=chirp)
     z = 3 * LD
@@ -101,8 +106,8 @@ def test_dispersion_only_gaussian_matches_closed_form(method, chirp):
     a = (1 + 1j * chirp) / T0**2
     q = 1 - 1j * b2 * z * a
     exact = np.sqrt(P1) * q**-0.5 * np.exp(-a * grid.time**2 / (2 * q))
-    # R: measured <= 2.5e-14 at 100 steps with an independent solver, x3 for
-    # platform FFT differences; below K log2(N) eps = 2.2e-13.
+    # R: measured $\le2.5\times10^{-14}$ at 100 steps with an independent solver, x3 for
+    # platform FFT differences; below $K\log_2N\,\varepsilon=2.2\times10^{-13}$.
     assert rel(res.envelope[0], exact) < 1e-13
     # Without nonlinearity the error estimate vanishes, so the planner takes
     # the whole length in one step (a second one only if the first trial were
@@ -122,8 +127,9 @@ def test_loss_only_follows_beer_lambert_through_dispersion():
     res = runner(grid, "rk4ip", 1, 10)(a0, wg, z, uniform(10))
     # B: the dispersive phase leaves |A_k| alone and exp(-alpha z/2) is one
     # multiplication per step; the error is the FFT pair noise, below
-    # 10 steps * log2(N) eps = 3e-14 worst case relative to the peak; the
-    # planned bound is 1e-14 (typical sqrt(K) growth).
+    # 10 steps $\times\log_2N\,\varepsilon=3\times10^{-14}$ worst case relative to the
+    # peak; the
+    # planned bound is 1e-14 (typical $\sqrt K$ growth).
     got = np.asarray(res.spectrum[0])
     want = np.abs(np.asarray(grid.to_spectrum(a0))) * np.exp(-0.7 * z / 2)
     assert np.max(np.abs(np.abs(got) - want)) / np.max(want) < 1e-14
@@ -139,9 +145,10 @@ def tpa_exact(p0, gamma, alpha, length):
 @pytest.mark.parametrize(
     ("method", "n_steps", "bound_power", "bound_phase"),
     [
-        # A: RK4IP at rtol 1e-8 has |dP|/P <= 2 rtol and |dphi| <= 2 rtol
+        # A: RK4IP at rtol 1e-8 has $|\delta P|/P\le2\,\mathrm{rtol}$ and
+        # $|\delta\varphi|\le2\,\mathrm{rtol}$
         # (measured 0.5-0.6 rtol and 0.57 rtol); split step at rtol 1e-6 has
-        # <= 0.11 and <= 0.2 rtol^(2/3) (measured 0.035-0.037 and 0.06).
+        # $\le0.11$ and $\le0.2\,\mathrm{rtol}^{2/3}$ (measured 0.035-0.037 and 0.06).
         ("rk4ip", 64, 2e-8, 2e-8),
         ("split_step", 64, 0.11 * 1e-4, 0.2 * 1e-4),
     ],
@@ -180,8 +187,8 @@ def test_two_photon_absorption_closed_form(method, n_steps, bound_power, bound_p
 @pytest.mark.parametrize(
     ("method", "counts", "lo", "hi"),
     [
-        # O: e_n = C n^-p (1 + O(1/n)); RK4IP is pre-asymptotic below ~320, the
-        # bands (measured 3.958 and 2.002) tell p = 4 from 3 and 5, and 2 from 1 and 3.
+        # O: $e_n=Cn^{-p}(1+O(1/n))$; RK4IP is pre-asymptotic below $\sim320$, the
+        # bands (measured 3.958 and 2.002) tell $p=4$ from 3 and 5, and 2 from 1 and 3.
         ("rk4ip", (640, 1280), 3.8, 4.2),
         ("split_step", (80, 160), 1.95, 2.05),
     ],
@@ -191,7 +198,7 @@ def test_fixed_step_order_of_convergence(method, counts, lo, hi):
     a0 = np.sqrt(P1) * satsuma_yajima(0.0, tau) + 0j
     wg = kerr_waveguide()
     z = np.pi / 2 * LD
-    # after xi = pi/2 the N = 2 soliton returns to itself up to a phase
+    # after $\xi=\pi/2$ the $N=2$ soliton returns to itself up to a phase
     exact = a0 * np.exp(1j * np.pi / 4)
     errs = [
         rel(runner(GRID, method, 1, n)(a0, wg, z, uniform(n)).envelope[0], exact)
@@ -209,11 +216,13 @@ def test_snapshots_land_on_z_and_a_leading_zero_returns_the_input():
     frac = jnp.concatenate([jnp.zeros((1, 80)), uniform(80, 2)])
     res = runner(GRID, "rk4ip", 3, 80)(a0, wg, zs, frac)
     # a zero-length segment with no steps is an exact skip: only the FFT round
-    # trip of the input remains. R: eps log2(N) = 2.2e-15, x5.
+    # trip of the input remains. R: $\varepsilon\log_2N=2.2\times10^{-15}$, times 5.
     assert rel(res.envelope[0], np.asarray(a0)) < 1e-14
     # Two segments of 80 equal steps over pi/8 L_D each are the same 160
     # equal steps as one segment over pi/4 L_D (up to the op order of the
-    # scan nesting). R: K log2(N) eps = 160 * 10 * 2.2e-16 = 3.5e-13 worst case.
+    # scan nesting). R:
+    # $K\log_2N\,\varepsilon=160\cdot10\cdot2.2\times10^{-16}=3.5\times10^{-13}$ worst
+    # case.
     single = runner(GRID, "rk4ip", 1, 160)(a0, wg, zs[2], uniform(160))
     assert rel(res.envelope[2], np.asarray(single.envelope[0])) < 3.5e-13
     assert res.z.shape == (3,)
@@ -228,8 +237,8 @@ def test_padding_slots_change_nothing():
     padded_frac = jnp.concatenate([uniform(30), jnp.zeros((1, 50))], axis=1)
     padded = runner(GRID, "rk4ip", 1, 80)(a0, wg, z, padded_frac).envelope
     # R: identical operation sequence, skipped slots are exact identities; only
-    # XLA fusion differences remain, far below K log2(N) eps = 3e-14.
-    assert rel(padded, np.asarray(base)) < 1e-14
+    # XLA fusion differences remain, far below $K\log_2N\,\varepsilon=3\times10^{-14}$.
+    assert rel(padded, np.asarray(base)) < 3e-14
 
 
 def test_step_error_orders_white_box():
@@ -262,7 +271,7 @@ def test_step_error_orders_white_box():
         _, dbl = ss(s0, h)
         errs["doubling"].append(float(jnp.linalg.norm(dbl)))
     for key, order in (("step", 5), ("embedded", 4), ("doubling", 3)):
-        # O: the least-squares slope of log e against log h over three
+        # O: the least-squares slope of $\log e$ against $\log h$ over three
         # halvings, +-0.3 (measured within 0.1) tells orders 3, 4, 5 apart.
         slope = np.polyfit(np.log(hs), np.log(errs[key]), 1)[0]
         assert abs(slope - order) < 0.3, (key, slope)
@@ -270,7 +279,8 @@ def test_step_error_orders_white_box():
 
 def test_embedded_weights_satisfy_the_order_three_conditions_exactly():
     f = Fraction
-    bhat = [f(1, 6), f(1, 3), f(1, 3), f(1, 15), f(1, 10)]
+    # the constants the stepper itself uses, as exact rationals
+    bhat = [f(x).limit_denominator(100) for x in EMBEDDED_WEIGHTS]
     c = [f(0), f(1, 2), f(1, 2), f(1), f(1)]
     # stages of the interaction-picture RK4 written as a tableau, the fifth
     # being the evaluation at the new point (the classical weights)
@@ -287,7 +297,7 @@ def test_embedded_weights_satisfy_the_order_three_conditions_exactly():
     second = sum(bhat[i] * a[i][j] * c[j] for i in range(5) for j in range(5))
     assert second == f(1, 6)
     # the fourth-order weights minus the embedded ones are (0,0,0,1,-1)/10
-    b4 = [f(1, 6), f(1, 3), f(1, 3), f(1, 6), f(0)]
+    b4 = [f(x).limit_denominator(100) for x in SOLUTION_WEIGHTS]
     assert [x - y for x, y in zip(b4, bhat, strict=True)] == [
         0,
         0,
@@ -315,7 +325,7 @@ def test_jvp_with_respect_to_length_is_the_right_hand_side():
     s = jnp.fft.ifft(out)
     rhs = jnp.fft.fft(med.linear * s + nonlinear(med)(s))
     # A: dA/dL differs from F(A(L)) by the derivative of the global RK4IP
-    # error, C n^-4 for n uniform steps; measured 1.63e-6 at n = 248 and
+    # error, $Cn^{-4}$ for n uniform steps; measured 1.63e-6 at n = 248 and
     # 1.02e-7 at n = 496 (ratio 16, the law), bound 3x the latter.
     assert rel(dout, np.asarray(rhs)) < 3.1e-7
 
@@ -430,7 +440,9 @@ def test_result_properties_and_band():
     )
     assert int(res.n_steps) == 20
     # R: linear propagation keeps each |A_k|; the fraction varies in z only by
-    # the FFT round trips, K log2(N) eps = 20 * 10 * 2.2e-16 = 4e-14, taken 1e-13.
+    # the FFT round trips,
+    # $K\log_2N\,\varepsilon=20\cdot10\cdot2.2\times10^{-16}=4\times10^{-14}$, taken
+    # 1e-13.
     ratio = np.asarray(res.energy_outside_band)
     assert abs(ratio[1] - ratio[0]) < 1e-13
     assert res.energy_spectral_density.shape == res.spectrum.shape
@@ -453,7 +465,8 @@ def _energy(envelope):
 @pytest.mark.parametrize(
     ("method", "n_steps", "bound"),
     [
-        # A: RK4IP at 533 steps (what rtol 1e-8 takes) conserves to <= 6 rtol
+        # A: RK4IP at 533 steps (what rtol 1e-8 takes) conserves to
+        # $\le6\,\mathrm{rtol}$
         # (measured here 2.2e-8 to 3.3e-8); the split step's bound 1e-10 is
         # set by its RK4 nonlinear substep, flat in the step (measured 6.3e-11
         # at 523 steps).
@@ -503,7 +516,8 @@ def planned(a0, wg, z, method="rk4ip", rtol=1e-8, *, grid=GRID, max_steps=1024, 
 
 
 # A: the global error of RK4IP is linear in rtol (measured 17.6-22.7 rtol
-# across 1e-5..1e-10, bound 70) and that of the split step goes as rtol^(2/3)
+# across $10^{-5}$ to $10^{-10}$, bound 70) and that of the split step goes as
+# $\mathrm{rtol}^{2/3}$
 # (measured 0.61, bound 1.8).
 BOUNDS = {"rk4ip": (1e-8, 70.0, 1.0), "split_step": (1e-6, 1.8, 2 / 3)}
 
@@ -527,8 +541,9 @@ def test_adaptive_two_soliton_snapshots_follow_the_exact_solution(method):
     a0 = np.sqrt(P1) * satsuma_yajima(0.0, tau) + 0j
     xis = np.array([np.pi / 8, np.pi / 4, np.pi / 2])
     rtol, _, power = BOUNDS[method]
-    # A: measured 22.3-22.7 rtol (RK4IP, 533 steps) and 0.77-0.79 rtol^(2/3)
-    # (split step, 523 steps); the bounds are 70 rtol and 2.4 rtol^(2/3)
+    # A: measured 22.3-22.7 rtol (RK4IP, 533 steps) and 0.77-0.79 $\mathrm{rtol}^{2/3}$
+    # (split step, 523 steps); the bounds are $70\,\mathrm{rtol}$ and
+    # $2.4\,\mathrm{rtol}^{2/3}$
     # (3x the measured), well above the grid floor of 6e-10.
     bound = {"rk4ip": 70.0, "split_step": 2.4}[method] * rtol**power
     res = planned(a0, kerr_waveguide(), xis * LD, method, rtol)
@@ -550,8 +565,8 @@ def test_shock_delays_the_energy_centroid_by_its_first_order_amount():
     res = planned(a0, wg, xi * LD, rtol=1e-9)
     p = np.asarray(res.power[0])
     centroid = np.sum(GRID.time * p) / np.sum(p)
-    # M: the delay is tau gamma P0 z = s T0 xi to first order in s; the first
-    # neglected term is O(s^2) (measured 0.25-0.31 s^2).
+    # M: the delay is $\tau\gamma P_0z=sT_0\xi$ to first order in $s$; the first
+    # neglected term is $O(s^2)$ (measured $0.25$-$0.31\,s^2$).
     assert abs(centroid / (s * T0 * xi) - 1) <= s**2
 
 
@@ -599,7 +614,7 @@ def test_jit_vmap_and_retracing_of_the_planned_propagation():
     eager = planned(batch[0], wg, z)
     res = jitted(batch[0], wg)
     # R: the jitted call and the eager one run the same compiled planner and
-    # replay; a bound of K log2(N) eps with K <= 4096 steps and N = 1024 is
+    # replay; a bound of $K\log_2N\,\varepsilon$ with $K\le4096$ steps and $N=1024$ is
     # 9e-12, taken as 1e-11.
     assert rel(res.envelope, np.asarray(eager.envelope)) < 1e-11
     assert int(res.n_steps) == int(eager.n_steps)

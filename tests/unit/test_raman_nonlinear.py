@@ -13,8 +13,8 @@ GRID = kx.Grid(4096, 8e-12, 1550e-9)
 
 
 def _hermitian_err(h):
-    # Real h means H(-Omega_k) = conj(H(Omega_k)); index N-k mirrors k. The
-    # Nyquist bin k=N/2 has no +Omega partner on the grid, so it is excluded.
+    # Real h means $H(-\Omega_k)=\overline{H(\Omega_k)}$; index $N-k$ mirrors $k$. The
+    # Nyquist bin $k=N/2$ has no $+\Omega$ partner on the grid, so it is excluded.
     n = h.size
     k = np.arange(1, n // 2)
     return np.max(np.abs(h[n - k] - np.conj(h[k])))
@@ -26,8 +26,9 @@ def _hermitian_err(h):
 def test_transfer_unit_and_hermitian(resp):
     h = np.asarray(resp.transfer_function(GRID))
     assert abs(h[0] - 1) < 1e-14  # R: exact by construction / self-normalised
-    # R: closed forms are even/odd in Omega to a few eps; the sampled path's
-    # FFT symmetry error is ~eps*log2(N)*sum|h|, bounded by 1e-13.
+    # R: closed forms are even/odd in $\Omega$ to a few $\varepsilon$; the sampled
+    # path's
+    # FFT symmetry error is $\sim\varepsilon\log_2N\sum|h|$, bounded by $10^{-13}$.
     assert _hermitian_err(h) < 1e-13
 
 
@@ -48,8 +49,8 @@ def test_raman_and_decay_times():
     tau1, tau2 = 12.2 * FS, 32 * FS
     h = lambda x: (tau1**2 + tau2**2) / (tau1**2 * (1 - 1j * x * tau2) ** 2 + tau2**2)  # noqa: E731
     slope = (h(w).imag - h(-w).imag) / (2 * w)
-    # Central difference: truncation (w tau)^2 ~ 1e-12 relative,
-    # round-off ~1e-16/(w*slope*tau).
+    # Central difference: truncation $(\omega\tau)^2\sim10^{-12}$ relative,
+    # round-off $\sim10^{-16}/(\omega\,\mathrm{slope}\,\tau)$.
     assert abs(0.18 * slope / bw.raman_time - 1) < 1e-9
 
 
@@ -63,7 +64,7 @@ def test_sampled_vs_closed_form():
     exact = np.asarray(bw.transfer_function(g))
     band = np.abs(g.offset_omega) < 2 * np.pi * 40e12
     err = np.max(np.abs(np.asarray(s.transfer_function(g)) - exact)[band])
-    # 3x the measured value; trapezoid O(dt^2).
+    # 3x the measured value; trapezoid $O(\Delta t^2)$.
     assert err < 2e-3
     assert s.decay_time is None
     with pytest.raises(ValueError, match="dt"):
@@ -81,7 +82,7 @@ def test_fraction_is_a_leaf():
 
 
 def test_nonlinear_operator_matches_direct_clipped_formula():
-    # dt = 2 fs < lambda/(2c) = 2.58 fs, so the grid reaches Omega < -omega0.
+    # $\Delta t=2$ fs $<\lambda/(2c)=2.58$ fs, so the grid reaches $\Omega<-\omega_0$.
     g = kx.Grid(1024, 2.048e-12, 1550e-9)
     om = g.offset_omega
     assert om.min() < -g.omega0
@@ -112,7 +113,7 @@ def test_nonlinear_operator_matches_direct_clipped_formula():
         * np.fft.ifft(a * (ge * p + fr * gamma.real * conv))
     )
     err = np.max(np.abs(got - ref)) / np.max(np.abs(ref))
-    # R: about 3 FFTs at eps*log2(N) each, x10.
+    # R: about 3 FFTs at $\varepsilon\log_2N$ each, times 10.
     assert err < 1e-13
     clipped = 1 + tau * om <= 0
     assert clipped.any()
@@ -146,5 +147,5 @@ def test_no_raman_transfer_skips_the_convolution():
     none = nonlinear_operator(s, fraction=None, raman_transfer=None, **kw)
     zero = nonlinear_operator(s, fraction=0.0, raman_transfer=np.ones(256), **kw)
     # R: the same mathematics with and without a (vanishing) convolution term;
-    # a few FFTs, eps log2(N) each, x10, relative to the peak.
+    # a few FFTs, $\varepsilon\log_2N$ each, times 10, relative to the peak.
     assert np.max(np.abs(none - zero)) < 1e-14 * np.max(np.abs(zero))

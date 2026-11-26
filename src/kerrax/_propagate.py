@@ -2,18 +2,20 @@
 
 import dataclasses
 import functools
+import operator
 from dataclasses import dataclass
 from typing import Literal
 
 import jax
 import jax.numpy as jnp
 import numpy as np
-from jax import Array
+from jax import Array, lax
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
 from kerrax import _planner
 from kerrax._grid import Grid
+from kerrax._precision import _check_x64
 from kerrax._pytree import register_fields
 from kerrax._raman import check_raman_window
 from kerrax._replay import replay
@@ -23,6 +25,33 @@ from kerrax._waveguide import Waveguide
 from kerrax.errors import PropagationError
 
 _METHODS = tuple(METHODS)
+_EPS = float(np.finfo(np.float64).eps)
+
+
+def _scalar_float(name: str, value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(f"{name} must be a real scalar, got {value!r}.") from exc
+
+
+def _whole_number(name: str, value) -> int:
+    """An int from an int, a NumPy integer or a float with an integral value."""
+    if isinstance(value, bool | np.bool_) or not isinstance(
+        value, int | float | np.number
+    ):
+        raise TypeError(f"{name} must be an integer, got {value!r}.")
+    try:
+        return operator.index(value)
+    except TypeError:
+        pass
+    try:
+        as_float = float(value)
+    except (TypeError, ValueError) as exc:
+        raise TypeError(f"{name} must be an integer, got {value!r}.") from exc
+    if not as_float.is_integer():
+        raise ValueError(f"{name} must be a whole number, got {value!r}.")
+    return int(as_float)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -45,7 +74,9 @@ class SolverOptions:
 
     Raises:
         ValueError: ``rtol`` not positive, negative ``atol``, ``max_steps``
-            below one, or an unknown ``method``.
+            below one or not a whole number, or an unknown ``method``.
+        TypeError: ``throw`` not a bool, or a non-scalar or non-numeric
+            ``rtol``, ``atol`` or ``max_steps``.
     """
 
     method: Literal["rk4ip", "split_step"] = "rk4ip"
@@ -57,14 +88,24 @@ class SolverOptions:
     def __post_init__(self):
         if self.method not in _METHODS:
             raise ValueError(f"method must be one of {_METHODS}, got {self.method!r}.")
-        if not self.rtol > 0:
+        # plain Python values, so that the options are hashable (a jit key)
+        rtol, atol = _scalar_float("rtol", self.rtol), _scalar_float("atol", self.atol)
+        if not rtol > 0:
             raise ValueError(f"rtol must be positive, got {self.rtol!r}.")
-        if not self.atol >= 0:
+        if not atol >= 0:
             raise ValueError(f"atol must be zero or positive, got {self.atol!r}.")
-        if int(self.max_steps) != self.max_steps or self.max_steps < 1:
-            raise ValueError(
-                f"max_steps must be an integer >= 1, got {self.max_steps!r}."
-            )
+        max_steps = _whole_number("max_steps", self.max_steps)
+        if max_steps < 1:
+            raise ValueError(f"max_steps must be an integer >= 1, got {max_steps!r}.")
+        if not isinstance(self.throw, bool | np.bool_):
+            raise TypeError(f"throw must be a bool, got {self.throw!r}.")
+        for name, value in (
+            ("rtol", rtol),
+            ("atol", atol),
+            ("max_steps", max_steps),
+            ("throw", bool(self.throw)),
+        ):
+            object.__setattr__(self, name, value)
 
     def replace(self, **changes) -> "SolverOptions":
         """A copy with some fields changed (re-validated)."""
@@ -154,6 +195,25 @@ class PropagationResult:
     schedule: StepSchedule
     success: Array
     dispersion_band: tuple[float, float] | None = None
+
+    def replace(self, **changes) -> "PropagationResult":
+        """A copy with some fields changed."""
+        return dataclasses.replace(self, **changes)
+
+    def __repr__(self) -> str:
+        z = self.z
+        span = (
+            "<traced>"
+            if isinstance(z, Tracer)
+            else f"{float(z[0]):.6g} to {float(z[-1]):.6g}"
+        )
+        flag = "<traced>" if isinstance(self.success, Tracer) else bool(self.success)
+        return (
+            f"PropagationResult(z={span} m ({z.shape[0]} snapshots), "
+            f"envelope=shape {tuple(self.envelope.shape)} in sqrt(W), "
+            f"schedule={self.schedule.fractions.shape[1]} slots per segment, "
+            f"success={flag}, grid={self.grid!r})"
+        )
 
     @property
     def spectrum(self) -> Array:
@@ -277,8 +337,10 @@ def _field_jvp(method, primals, tangents):
         (spectrum0, segment_lengths, medium),
         (t_spectrum0, t_lengths, t_medium),
     )
-    # where the planner failed its field is NaN; so is the derivative
-    tangent = jnp.where(jnp.isfinite(planned), tangent, jnp.nan + 1j * jnp.nan)
+    # Where the planner failed its field is NaN; so is the derivative. The mask
+    # multiplies (it is linear in the tangent), because a `where` is affine and
+    # reverse mode would transpose it to a zero cotangent.
+    tangent = tangent * jnp.where(jnp.isfinite(planned), 1.0, jnp.nan)
     return planned, tangent
 
 
@@ -289,6 +351,11 @@ def _failure_message(code: int, segment: int, zs: np.ndarray, max_steps: int) ->
     if code == _planner.DECREASING:
         return (
             f"z decreases at {where}: the propagation positions must be nondecreasing."
+        )
+    if code == _planner.INVALID_Z:
+        return (
+            f"z is negative or not finite at {where}: the propagation positions "
+            "must be finite, non-negative and nondecreasing."
         )
     cause = {
         _planner.BUDGET: f"the step budget max_steps={max_steps} ran out in {where}",
@@ -367,6 +434,84 @@ def _propagate_planned(
     )
 
 
+def _bad_segments(fractions: Array, zs: Array) -> Array:
+    r"""Which segments a schedule does not cover, ``(m,)`` bool.
+
+    A segment of positive length is covered when its fractions lie in $[0,1]$
+    and sum to one. The sum of $K$ fractions $h_k/\Delta z$ and of the clipped
+    last one carries the rounding of each division, $\varepsilon/2$, and of
+    each running position $z+h_k$, $\varepsilon z_j/(2\Delta z_j)$ in units of
+    the segment; with $K+1$ terms and a factor two of margin the bound is
+    $(K+1)\varepsilon(1+z_j/\Delta z_j)$. A zero-length segment takes no
+    step whatever its fractions. A decreasing or non-finite position is bad.
+    """
+    n_slots = fractions.shape[1]
+    dz = jnp.diff(zs, prepend=0.0)
+    safe = jnp.where(dz > 0, dz, 1.0)
+    tol = (n_slots + 1) * _EPS * (1.0 + jnp.abs(zs) / safe)
+    in_range = jnp.all(
+        (fractions >= -tol[:, None]) & (fractions <= 1.0 + tol[:, None]), axis=1
+    )
+    covered = jnp.abs(jnp.sum(fractions, axis=1) - 1.0) <= tol
+    return ~(in_range & (dz >= 0) & ((dz == 0) | covered))
+
+
+def _schedule_message(bad: np.ndarray, fractions: np.ndarray, zs: np.ndarray) -> str:
+    j = int(np.argmax(bad))
+    return (
+        f"the schedule does not cover segment {j} (z from "
+        f"{float(zs[j - 1]) if j else 0.0:.6g} m to {float(zs[j]):.6g} m): its "
+        f"fractions must lie in [0, 1] and sum to 1, but they sum to "
+        f"{float(np.sum(fractions[j])):.6g}. A schedule from a failed run "
+        "(success False) is truncated: rerun the plan with a larger max_steps."
+    )
+
+
+def _raise_on_bad_schedule(bad, fractions, zs):
+    bad = np.asarray(bad)
+    if bad.any():
+        raise PropagationError(
+            _schedule_message(bad, np.asarray(fractions), np.asarray(zs))
+        )
+
+
+def _propagate_replayed(
+    envelope: Array,
+    waveguide: Waveguide,
+    grid: Grid,
+    zs: Array,
+    *,
+    options: SolverOptions,
+    schedule: StepSchedule,
+) -> PropagationResult:
+    # the schedule is data: no gradient flows into it
+    fractions = lax.stop_gradient(schedule.fractions)
+    bad = _bad_segments(fractions, zs)
+    traced = isinstance(bad, Tracer)
+    if not traced and bool(np.any(np.asarray(bad))):
+        raise ValueError(
+            _schedule_message(np.asarray(bad), np.asarray(fractions), np.asarray(zs))
+        )
+    medium = _medium(waveguide, grid)
+    dz = jnp.diff(zs, prepend=0.0)
+    spectra = replay(jnp.fft.ifft(envelope), dz, fractions, medium, options.method)
+    if traced:
+        if options.throw:
+            jax.debug.callback(_raise_on_bad_schedule, bad, fractions, zs)
+        # a truncated field is NaN from its first bad segment on (a product,
+        # which transposes to a NaN cotangent instead of a silent zero)
+        poisoned = jnp.cumsum(bad) > 0
+        spectra = spectra * jnp.where(poisoned, jnp.nan, 1.0)[:, None]
+    return PropagationResult(
+        z=zs,
+        envelope=jnp.fft.fft(spectra, axis=-1),
+        grid=grid,
+        schedule=schedule,
+        success=~jnp.any(bad),
+        dispersion_band=_band_of(waveguide),
+    )
+
+
 def propagate(
     envelope: ArrayLike,
     waveguide: Waveguide,
@@ -398,19 +543,19 @@ def propagate(
     Raises:
         RuntimeError: double precision was switched off after import.
         ValueError: bad envelope shape, bad ``z``, or a schedule whose method
-            or shape does not match.
+            or shape does not match, or (concrete ``schedule`` and ``z``) a
+            schedule whose fractions of a segment do not lie in $[0,1]$ and sum
+            to one, such as the truncated schedule of a failed run.
         PropagationError: the planner failed (``throw=True``): step budget
             exhausted, step floor reached, non-finite error estimate, or a
-            traced ``z`` that decreases. Eagerly this is a clean exception; under
+            traced ``z`` that decreases or is negative or not finite, or (traced
+            schedule) a schedule that does not cover its segments; with
+            ``throw=False`` such a replay returns ``success=False`` and NaN from
+            the first bad segment on. Eagerly this is a clean exception; under
             ``jit``, ``grad`` or ``vmap`` it is raised from a callback and
             JAX re-raises it as a ``JaxRuntimeError`` carrying the message.
     """
-    if not jax.config.jax_enable_x64:
-        raise RuntimeError(
-            "kerrax needs double precision: jax_enable_x64 was switched off "
-            "after import. Re-enable it with "
-            "jax.config.update('jax_enable_x64', True) before any array is made."
-        )
+    _check_x64()
     options = SolverOptions() if options is None else options
     env = jnp.asarray(envelope, dtype=jnp.complex128)
     if env.shape != (grid.n_points,):
@@ -425,14 +570,6 @@ def propagate(
         check_raman_window(waveguide.raman, grid)
     if schedule is None:
         return _propagate_planned(env, waveguide, grid, zs, options)
-    medium = _medium(waveguide, grid)
-    dz = jnp.diff(zs, prepend=0.0)
-    spectra = replay(jnp.fft.ifft(env), dz, schedule.fractions, medium, options.method)
-    return PropagationResult(
-        z=zs,
-        envelope=jnp.fft.fft(spectra, axis=-1),
-        grid=grid,
-        schedule=schedule,
-        success=jnp.asarray(True),
-        dispersion_band=_band_of(waveguide),
+    return _propagate_replayed(
+        env, waveguide, grid, zs, options=options, schedule=schedule
     )

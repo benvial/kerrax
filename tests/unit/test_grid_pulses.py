@@ -10,7 +10,7 @@ import kerrax as kx
 EPS = np.finfo(np.float64).eps
 T0 = 100e-15
 N = 1024
-# 40 T0: the Gaussian tails at the window edge are e^{-200}, far below round-off.
+# $40T_0$: the Gaussian tails at the window edge are $e^{-200}$, far below round-off.
 GRID = kx.Grid(N, 40 * T0, 1550e-9)
 P1 = 2.0
 
@@ -21,7 +21,8 @@ def test_spectrum_round_trip():
         g = kx.Grid(n, 40 * T0, 1550e-9)
         a = rng.normal(size=(3, n)) + 1j * rng.normal(size=(3, n))
         back = np.asarray(g.to_envelope(g.to_spectrum(a)))
-        # R: FFT pair error ~ eps*log2(N) = 2.2e-15 relative to the peak, x5.
+        # R: FFT pair error ~ $\varepsilon\log_2N=2.2\times10^{-15}$ relative to the
+        # peak, times 5.
         assert np.max(np.abs(back - a)) / np.max(np.abs(a)) < 1e-14
 
 
@@ -31,7 +32,8 @@ def test_parseval():
     df = 1.0 / GRID.time_window
     lhs = np.sum(np.abs(a) ** 2) * GRID.dt
     rhs = np.sum(np.abs(s) ** 2) * df
-    # R: two sums of N terms plus an FFT, eps*log2(N)*5 = 1.1e-14 -> 1e-14 as planned.
+    # R: two sums of N terms plus an FFT,
+    # $\varepsilon\log_2N\cdot5=1.1\times10^{-14}\to10^{-14}$ as planned.
     assert abs(lhs / rhs - 1.0) < 1e-14
 
 
@@ -52,12 +54,12 @@ def test_gaussian_spectrum_closed_form():
     exact = (
         math.sqrt(2 * math.pi * P1) * T0 * np.exp(-((GRID.offset_omega * T0) ** 2) / 2)
     )
-    # Aliasing and truncation < e^-400, so round-off only: 1e-12 of the peak.
+    # Aliasing and truncation $<e^{-400}$, so round-off only: 1e-12 of the peak.
     assert np.max(np.abs(np.abs(s) - exact)) < 1e-12 * exact.max()
 
 
 def test_delayed_pulse_spectrum_has_linear_phase():
-    # A delay T_c multiplies the spectrum by e^{i Omega T_c}; this is what the
+    # A delay $T_c$ multiplies the spectrum by $e^{i\Omega T_c}$; this is what the
     # centred-grid phase factor in to_spectrum guarantees.
     tc = 7 * GRID.dt
     s0 = np.asarray(GRID.to_spectrum(kx.gaussian_pulse(GRID, peak_power=P1, t0=T0)))
@@ -73,12 +75,12 @@ def test_delayed_pulse_spectrum_has_linear_phase():
 
 @pytest.mark.parametrize("pulse", [kx.sech_pulse, kx.gaussian_pulse])
 def test_fwhm_and_t0_agree_and_halve_the_power(pulse):
-    # Peak sits at index N/2; sample 10 steps away is at T = 10 dt.
+    # Peak sits at index $N/2$; sample 10 steps away is at $T=10\Delta t$.
     fwhm = 20 * GRID.dt
     a = np.asarray(pulse(GRID, peak_power=P1, fwhm=fwhm))
     assert a.dtype == np.complex128
     i = N // 2
-    # Closed form evaluated in a few flops: 1e-14 (a few eps).
+    # Closed form evaluated in a few flops: 1e-14 (a few $\varepsilon$).
     assert abs(abs(a[i + 10]) ** 2 / P1 - 0.5) < 1e-14
     assert abs(abs(a[i]) ** 2 / P1 - 1.0) < 1e-14
     scale = (
@@ -91,7 +93,8 @@ def test_fwhm_and_t0_agree_and_halve_the_power(pulse):
 
 
 def test_chirp_sign_is_an_up_chirp():
-    # Instantaneous frequency -dphi/dT = C T / T0^2: positive C, positive offset at T>0.
+    # Instantaneous frequency $-\mathrm d\varphi/\mathrm dT=CT/T_0^2$: positive $C$,
+    # positive offset at $T>0$.
     a = np.asarray(kx.gaussian_pulse(GRID, peak_power=P1, t0=T0, chirp=2.0))
     phi = np.unwrap(np.angle(a))
     i = N // 2
@@ -115,7 +118,8 @@ def test_pulse_is_differentiable_in_its_floats():
         return jnp.sum(jnp.abs(a) ** 2) * GRID.dt
 
     g = jax.grad(energy, argnums=(0, 1))(P1, T0)
-    # E = 2 P0 T0 (sech^2 integral), so dE/dP0 = 2 T0 and dE/dT0 = 2 P0; the
+    # $E=2P_0T_0$ ($\mathrm{sech}^2$ integral), so $\partial E/\partial P_0=2T_0$ and
+    # $\partial E/\partial T_0=2P_0$; the
     # rectangle sum is spectrally accurate (1e-12).
     assert float(g[0]) == pytest.approx(2 * T0, rel=1e-12)
     assert float(g[1]) == pytest.approx(2 * P1, rel=1e-12)
@@ -124,7 +128,7 @@ def test_pulse_is_differentiable_in_its_floats():
 def test_soliton_helpers():
     beta2, gamma = -2e-26, 1.3e-3
     p1 = kx.soliton_peak_power(beta2=beta2, gamma=gamma, t0=T0)
-    # Closed forms of a few flops: 1e-14 (a few eps).
+    # Closed forms of a few flops: 1e-14 (a few $\varepsilon$).
     assert float(p1) == pytest.approx(abs(beta2) / (gamma * T0**2), rel=1e-14)
     n1 = kx.soliton_order(beta2=beta2, gamma=gamma, peak_power=p1, t0=T0)
     assert float(n1) == pytest.approx(1.0, rel=1e-14)
@@ -159,7 +163,7 @@ def test_grid_axes():
     assert g.omega0 == pytest.approx(2 * np.pi * g.carrier_frequency, rel=4 * EPS)
     np.testing.assert_allclose(g.omega, g.omega0 + g.offset_omega, rtol=4 * EPS)
     np.testing.assert_allclose(g.frequency, g.omega / (2 * np.pi), rtol=4 * EPS)
-    # Blue (Omega>0) is shorter in wavelength.
+    # Blue ($\Omega>0$) is shorter in wavelength.
     assert g.wavelength[1] < g.carrier_wavelength < g.wavelength[-1]
     assert "ps" in repr(g)
     assert "nm" in repr(g)

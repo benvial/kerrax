@@ -91,7 +91,7 @@ def direction(name, v):
 def scale_of(name, v):
     """The physical scale s_x the step sizes are relative to."""
     if name == "alpha":
-        return 1.0 / float(X0["length"])  # alpha = 0: use the loss per length
+        return 1.0 / float(X0["length"])  # $\alpha=0$: use the loss per length
     if name == "envelope":
         return float(jnp.linalg.norm(X0["envelope"]) / jnp.linalg.norm(v))
     if name == "gamma":  # the real and imaginary parts are separate leaves
@@ -170,7 +170,8 @@ def test_taylor_remainder_has_slope_two(compiled, name, v):
     j = np.asarray(shifted(jnp.asarray(eps), batched_d))
     r = np.abs(j - j0 - eps * dot)
     slopes = np.log2(r[:-1] / r[1:])
-    # T: J(x + eps v) = J + eps <g, v> + O(eps^2) gives slope 2 with the exact
+    # T: $J(x+\varepsilon v)=J+\varepsilon\langle g,v\rangle+O(\varepsilon^2)$ gives
+    # slope 2 with the exact
     # gradient and slope 1 with a wrong one; measured 1.992-2.007 on every
     # leaf and both methods. The band [1.9, 2.1] separates 2 from 1 and 3.
     assert np.all((slopes > 1.9) & (slopes < 2.1)), slopes
