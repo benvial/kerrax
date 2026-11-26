@@ -104,6 +104,14 @@ def test_dispersion_only_gaussian_matches_closed_form(method, chirp):
     # R: measured <= 2.5e-14 at 100 steps with an independent solver, x3 for
     # platform FFT differences; below K log2(N) eps = 2.2e-13.
     assert rel(res.envelope[0], exact) < 1e-13
+    # Without nonlinearity the error estimate vanishes, so the planner takes
+    # the whole length in one step (a second one only if the first trial were
+    # rejected) and is as exact as the fixed schedule.
+    plan = kx.propagate(
+        a0, wg, grid, z=z, options=kx.SolverOptions(method=method, max_steps=8)
+    )
+    assert int(plan.n_steps) <= 2
+    assert rel(plan.envelope[0], exact) < 1e-13
 
 
 def test_loss_only_follows_beer_lambert_through_dispersion():
@@ -161,6 +169,12 @@ def test_two_photon_absorption_closed_form(method, n_steps, bound_power, bound_p
         if fr == 0.0:
             ang = np.angle(np.asarray(res.envelope[0]) / np.asarray(a0)) - phi
             assert np.max(np.abs(ang[ok])) < bound_phase
+        # the planner at the tolerance the bounds are stated for
+        rtol = 1e-8 if method == "rk4ip" else 1e-6
+        opts = kx.SolverOptions(method=method, rtol=rtol, max_steps=n_steps)  # ty: ignore[invalid-argument-type]
+        plan = kx.propagate(a0, wg, grid, z=length, options=opts)
+        p = np.asarray(plan.power[0])
+        assert np.max(np.abs(p[ok] / p_exact[ok] - 1)) < bound_power
 
 
 @pytest.mark.parametrize(
@@ -316,8 +330,6 @@ def test_validation_errors():
         method="rk4ip",
     )
     opts = kx.SolverOptions(max_steps=4)
-    with pytest.raises(NotImplementedError, match="schedule"):
-        kx.propagate(a0, wg, GRID, z=0.1)
     with pytest.raises(ValueError, match="envelope"):
         kx.propagate(a0[:-1], wg, GRID, z=0.1, options=opts, schedule=sched)
     for bad in (-1.0, [0.2, 0.1], [[0.1]], [float("nan")], []):
@@ -417,6 +429,10 @@ def test_result_properties_and_band():
         rtol=1e-14,
     )
     assert int(res.n_steps) == 20
+    # R: linear propagation keeps each |A_k|; the fraction varies in z only by
+    # the FFT round trips, K log2(N) eps = 20 * 10 * 2.2e-16 = 4e-14, taken 1e-13.
+    ratio = np.asarray(res.energy_outside_band)
+    assert abs(ratio[1] - ratio[0]) < 1e-13
     assert res.energy_spectral_density.shape == res.spectrum.shape
     plain = runner(GRID, "rk4ip", 2, 10)(a0, kerr_waveguide(), z, frac)
     assert plain.dispersion_band is None
@@ -478,3 +494,183 @@ def test_invariants_and_their_negative_controls(method, n_steps, bound):
     # (measured), 1e4 above the bound of the invariant and above 100 rtol.
     assert d_n(out["raman"]) > 1e-2
     assert d_e(out["shock"]) > 1e-2
+
+
+def planned(a0, wg, z, method="rk4ip", rtol=1e-8, *, grid=GRID, max_steps=1024, **kw):
+    """Eager adaptive propagate; the jitted core is shared by all callers."""
+    opts = kx.SolverOptions(method=method, rtol=rtol, max_steps=max_steps, **kw)  # ty: ignore[invalid-argument-type]
+    return kx.propagate(a0, wg, grid, z=z, options=opts)
+
+
+# A: the global error of RK4IP is linear in rtol (measured 17.6-22.7 rtol
+# across 1e-5..1e-10, bound 70) and that of the split step goes as rtol^(2/3)
+# (measured 0.61, bound 1.8).
+BOUNDS = {"rk4ip": (1e-8, 70.0, 1.0), "split_step": (1e-6, 1.8, 2 / 3)}
+
+
+@pytest.mark.parametrize("method", ["rk4ip", "split_step"])
+def test_adaptive_fundamental_soliton_keeps_shape(method):
+    wg = kerr_waveguide()
+    a0 = kx.sech_pulse(GRID, peak_power=P1, t0=T0)
+    z = 5 * LD
+    exact = np.asarray(a0) * np.exp(1j * z / (2 * LD))
+    rtol, coeff, power = BOUNDS[method]
+    rtols = (1e-6, 1e-8, 1e-10) if method == "rk4ip" else (rtol,)
+    for r in rtols:
+        res = planned(a0, wg, z, method, r)
+        assert rel(res.envelope[0], exact) <= coeff * r**power, (r, res.n_steps)
+
+
+@pytest.mark.parametrize("method", ["rk4ip", "split_step"])
+def test_adaptive_two_soliton_snapshots_follow_the_exact_solution(method):
+    tau = GRID.time / T0
+    a0 = np.sqrt(P1) * satsuma_yajima(0.0, tau) + 0j
+    xis = np.array([np.pi / 8, np.pi / 4, np.pi / 2])
+    rtol, _, power = BOUNDS[method]
+    # A: measured 22.3-22.7 rtol (RK4IP, 533 steps) and 0.77-0.79 rtol^(2/3)
+    # (split step, 523 steps); the bounds are 70 rtol and 2.4 rtol^(2/3)
+    # (3x the measured), well above the grid floor of 6e-10.
+    bound = {"rk4ip": 70.0, "split_step": 2.4}[method] * rtol**power
+    res = planned(a0, kerr_waveguide(), xis * LD, method, rtol)
+    assert bool(res.success)
+    for j, xi in enumerate(xis):
+        exact = np.sqrt(P1) * satsuma_yajima(xi, tau)
+        assert rel(res.envelope[j], exact) <= bound, (xi, method)
+    assert int(res.schedule.accepted.sum()) == int(res.n_steps)
+    # each segment's fractions sum to one up to round-off (K eps with K <= 1024)
+    sums = np.asarray(res.schedule.fractions).sum(axis=1)
+    assert np.max(np.abs(sums - 1)) < 1024 * EPS
+
+
+def test_shock_delays_the_energy_centroid_by_its_first_order_amount():
+    s = 0.01
+    wg = kerr_waveguide(shock_time=jnp.asarray(s * T0))
+    a0 = kx.sech_pulse(GRID, peak_power=P1, t0=T0)
+    xi = 5.0
+    res = planned(a0, wg, xi * LD, rtol=1e-9)
+    p = np.asarray(res.power[0])
+    centroid = np.sum(GRID.time * p) / np.sum(p)
+    # M: the delay is tau gamma P0 z = s T0 xi to first order in s; the first
+    # neglected term is O(s^2) (measured 0.25-0.31 s^2).
+    assert abs(centroid / (s * T0 * xi) - 1) <= s**2
+
+
+@pytest.mark.parametrize("method", ["rk4ip", "split_step"])
+def test_jvp_with_respect_to_length_on_a_planned_schedule(method):
+    wg = kx.Waveguide(
+        dispersion=jnp.asarray([B2]), gamma=GAMMA, raman=kx.DampedOscillator()
+    )
+    grid = kx.Grid(256, 40 * T0, 1550e-9)
+    a0 = kx.sech_pulse(grid, peak_power=4 * P1, t0=T0)
+    z0 = np.pi / 4 * LD
+    rtol, _, power = BOUNDS[method]
+    # A: dA/dL differs from F(A(L)) by the derivative of the global error:
+    # measured 39 rtol (RK4IP, 1e-6..1e-10; bound 120) and 0.6 rtol^(2/3)
+    # (split step; bound 1.8).
+    bound = {"rk4ip": 120.0, "split_step": 1.8}[method] * rtol**power
+    opts = kx.SolverOptions(method=method, rtol=rtol, max_steps=512)  # ty: ignore[invalid-argument-type]
+    out, dout = jax.jvp(
+        lambda length: kx.propagate(a0, wg, grid, z=length, options=opts).envelope[0],
+        (z0,),
+        (1.0,),
+    )
+    med = _medium(wg, grid)
+    from kerrax._steppers import nonlinear
+
+    s = jnp.fft.ifft(out)
+    rhs = jnp.fft.fft(med.linear * s + nonlinear(med)(s))
+    assert rel(dout, np.asarray(rhs)) <= bound
+
+
+def test_jit_vmap_and_retracing_of_the_planned_propagation():
+    z = 5 * LD
+    powers = P1 * jnp.asarray([0.8, 1.0, 1.2])
+    batch = jnp.stack([kx.sech_pulse(GRID, peak_power=p, t0=T0) for p in powers])
+    wg = kerr_waveguide()
+    rtol, coeff, _ = BOUNDS["rk4ip"]
+    opts = kx.SolverOptions(rtol=rtol, max_steps=1024)
+    traces = []
+
+    @jax.jit
+    def jitted(a, w):
+        traces.append(1)
+        return kx.propagate(a, w, GRID, z=z, options=opts)
+
+    eager = planned(batch[0], wg, z)
+    res = jitted(batch[0], wg)
+    # R: the jitted call and the eager one run the same compiled planner and
+    # replay; a bound of K log2(N) eps with K <= 4096 steps and N = 1024 is
+    # 9e-12, taken as 1e-11.
+    assert rel(res.envelope, np.asarray(eager.envelope)) < 1e-11
+    assert int(res.n_steps) == int(eager.n_steps)
+    # a new gamma of the same dtype does not retrace
+    wg2 = kx.Waveguide(dispersion=jnp.asarray([B2]), gamma=0.11, shock_time=NO_SHOCK)
+    jitted(batch[0], wg2)
+    jitted(
+        batch[0],
+        kx.Waveguide(dispersion=jnp.asarray([B2]), gamma=0.12, shock_time=NO_SHOCK),
+    )
+    assert len(traces) == 1
+
+    # one shared schedule in a vmap equals the unbatched replay on it
+    sched = eager.schedule
+    shared = jax.jit(
+        jax.vmap(lambda a: kx.propagate(a, wg, GRID, z=z, options=opts, schedule=sched))
+    )(batch)
+    for i in range(3):
+        one = kx.propagate(batch[i], wg, GRID, z=z, options=opts, schedule=sched)
+        assert rel(shared.envelope[i], np.asarray(one.envelope)) < 1e-11
+
+    # per-element plans against the unbatched adaptive runs: the plans may
+    # differ by an accept flipped by round-off, so the bound is twice that of
+    # the closed form (2 x 70 rtol)
+    batched = jax.jit(jax.vmap(lambda a: kx.propagate(a, wg, GRID, z=z, options=opts)))(
+        batch
+    )
+    for i in range(3):
+        one = planned(batch[i], wg, z)
+        assert rel(batched.envelope[i], np.asarray(one.envelope)) <= 2 * coeff * rtol
+    assert np.all(np.asarray(batched.success))
+
+
+def test_budget_exhaustion_paths():
+    tau = GRID.time / T0
+    a0 = np.sqrt(P1) * satsuma_yajima(0.0, tau) + 0j
+    wg = kerr_waveguide()
+    # an empty segment, a short one, then one that cannot be done in 8 steps
+    zs = jnp.asarray([0.0, 0.01 * LD, np.pi / 2 * LD])
+    kw = {"rtol": 1e-8, "max_steps": 8}
+    with pytest.raises(kx.PropagationError, match=r"max_steps=8.*segment 2.*Raise"):
+        planned(a0, wg, zs, **kw)
+
+    opts = kx.SolverOptions(**kw)  # ty: ignore[invalid-argument-type]
+    with pytest.raises(jax.errors.JaxRuntimeError, match="segment 2"):
+        jax.jit(lambda a: kx.propagate(a, wg, GRID, z=zs, options=opts).envelope)(a0)
+
+    res = planned(a0, wg, zs, throw=False, **kw)
+    assert not bool(res.success)
+    env = np.asarray(res.envelope)
+    assert np.all(np.isfinite(env[:2]))
+    assert np.all(np.isnan(env[2]))
+    assert rel(env[0], np.asarray(a0)) < 1e-14
+
+
+def test_traced_decreasing_positions_fail_like_a_budget():
+    a0 = kx.sech_pulse(GRID, peak_power=P1, t0=T0)
+    wg = kerr_waveguide()
+    opts = kx.SolverOptions(max_steps=8, throw=False)
+    res = jax.jit(lambda zs: kx.propagate(a0, wg, GRID, z=zs, options=opts).success)(
+        jnp.asarray([0.2, 0.1])
+    )
+    assert not bool(res)
+    with pytest.raises(jax.errors.JaxRuntimeError, match="decreases"):
+        jax.jit(lambda zs: kx.propagate(a0, wg, GRID, z=zs).envelope)(
+            jnp.asarray([0.2, 0.1])
+        )
+
+
+def test_non_finite_input_is_reported():
+    wg = kerr_waveguide()
+    bad = jnp.full(GRID.n_points, jnp.nan + 0j)
+    with pytest.raises(kx.PropagationError, match=r"not finite|floor"):
+        planned(bad, wg, 0.1, max_steps=64)

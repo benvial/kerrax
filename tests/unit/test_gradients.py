@@ -1,5 +1,7 @@
 """Taylor tests of every differentiable leaf on a frozen step schedule."""
 
+import functools
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -17,9 +19,10 @@ OMEGA = jnp.asarray(GRID.offset_omega)
 WEIGHT = jnp.exp(-((OMEGA * T0 - 2.0) ** 2))
 N_EPS = 6
 
-# Frozen schedules: uniform, with the step counts an adaptive run of this
-# problem takes (RK4IP rtol 1e-8, split step rtol 1e-6).
-STEPS = {"rk4ip": 248, "split_step": 273}
+# Schedules frozen from the planner at the base point (RK4IP rtol 1e-8, split step
+# rtol 1e-6; about 250 steps each), padded to MAX_STEPS slots.
+RTOL = {"rk4ip": 1e-8, "split_step": 1e-6}
+MAX_STEPS = 400
 
 X0 = {
     "gamma": jnp.asarray(GAMMA * (1 + 0.01j)),
@@ -35,8 +38,8 @@ X0 = {
 }
 
 
-def objective(x, method):
-    wg = kx.Waveguide(
+def waveguide(x):
+    return kx.Waveguide(
         dispersion=jnp.stack([x["beta2"], x["beta3"]]),
         gamma=x["gamma"],
         alpha=x["alpha"],
@@ -45,20 +48,32 @@ def objective(x, method):
         ),
         shock_time=x["shock"],
     )
-    n = STEPS[method]
-    sched = kx.StepSchedule(
-        fractions=jnp.full((1, n), 1.0 / n),
-        accepted=jnp.asarray([n]),
-        rejected=jnp.asarray([0]),
-        method=method,
+
+
+def options(method):
+    return kx.SolverOptions(method=method, rtol=RTOL[method], max_steps=MAX_STEPS)  # ty: ignore[invalid-argument-type]
+
+
+@functools.cache
+def frozen(method):
+    plan = kx.propagate(
+        X0["envelope"],
+        waveguide(X0),
+        GRID,
+        z=X0["length"],
+        options=options(method),
     )
+    return plan.schedule
+
+
+def objective(x, method):
     res = kx.propagate(
         x["envelope"],
-        wg,
+        waveguide(x),
         GRID,
         z=x["length"],
-        options=kx.SolverOptions(method=method, max_steps=n),
-        schedule=sched,
+        options=options(method),
+        schedule=frozen(method),
     )
     return jnp.sum(WEIGHT * jnp.abs(jnp.fft.ifft(res.envelope[0])) ** 2) / P1
 
@@ -125,6 +140,7 @@ CASES = [
 def compiled(request):
     """One forward (vmapped over the step sizes) and one gradient compile."""
     method = request.param
+    frozen(method)  # plan eagerly: the cached schedule must not be a tracer
 
     @jax.jit
     @jax.vmap
