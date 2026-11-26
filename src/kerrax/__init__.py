@@ -1,10 +1,45 @@
-"""kerrax: differentiable GNLSE and LLE propagation in JAX."""
+"""kerrax: differentiable GNLSE and LLE propagation in JAX.
 
-from importlib.metadata import PackageNotFoundError, version
+Importing kerrax switches JAX to double precision (``jax_enable_x64``) for the
+whole process, before any kerrax array exists: spectra of a supercontinuum span
+more than 100 dB, which single precision cannot hold, and SI dispersion
+coefficients underflow in float32. See :mod:`kerrax.conventions`.
+"""
+
+import jax
+
+jax.config.update("jax_enable_x64", True)  # must precede every submodule import
+
+from importlib.metadata import PackageNotFoundError, version  # noqa: E402
+
+from kerrax import conventions  # noqa: E402
+from kerrax._grid import Grid  # noqa: E402
+from kerrax._pulses import gaussian_pulse, sech_pulse  # noqa: E402
+from kerrax._solitons import (  # noqa: E402
+    dispersion_length,
+    nonlinear_length,
+    soliton_order,
+    soliton_peak_power,
+    soliton_period,
+)
+from kerrax.errors import PropagationError, RamanWindowWarning  # noqa: E402
 
 try:
     __version__ = version("kerrax")
 except PackageNotFoundError:  # pragma: no cover - source tree without install
     __version__ = "0+unknown"
 
-__all__ = ["__version__"]
+__all__ = [
+    "Grid",
+    "PropagationError",
+    "RamanWindowWarning",
+    "__version__",
+    "conventions",
+    "dispersion_length",
+    "gaussian_pulse",
+    "nonlinear_length",
+    "sech_pulse",
+    "soliton_order",
+    "soliton_peak_power",
+    "soliton_period",
+]
