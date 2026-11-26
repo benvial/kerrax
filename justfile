@@ -21,4 +21,4 @@ ty:
 
 # Run the unit tier, or the pytest arguments given.
 test *args:
-    if [ -z "{{ args }}" ]; then uv run pytest -m unit; else uv run pytest {{ args }}; fi
+    if [ -z "{{ args }}" ]; then uv run pytest -m unit -n 4; else uv run pytest {{ args }}; fi
