@@ -1,14 +1,14 @@
 [project]
 name = "kerrax"
-version = "0.0.1"
-description = "Differentiable pulse and comb propagation (generalized nonlinear Schrödinger and Lugiato-Lefever equations) in JAX. Early placeholder: not usable yet."
+version = "0.1.0.dev0"
+description = "Differentiable pulse propagation in JAX: the generalized nonlinear Schrödinger equation with Raman, self-steepening and two-photon absorption, in SI units, with gradients through the solve."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Benjamin Vial", email = "contact@bvial.info" }]
 classifiers = [
-  "Development Status :: 1 - Planning",
+  "Development Status :: 2 - Pre-Alpha",
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Physics",
@@ -86,6 +86,10 @@ select = ["ALL"]
   "S101",  # assert
   "S603",  # subprocess-without-shell-equals-true
   "SLF001",  # private-member-access
+]
+"examples/**/*.py" = [
+  "INP001",  # implicit-namespace-package
+  "T201",  # print: the examples report their results on stdout
 ]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

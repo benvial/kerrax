@@ -102,6 +102,15 @@ $\omega_0+\Omega\le0$ (non-physical frequencies of a wide grid) cannot grow.
 The Raman response multiplies the real part of $\gamma$ only, through the
 fraction $f_R$; the two-photon loss is instantaneous.
 
+The invariants to check a run against, for a lossless waveguide
+($\alpha=0$, $\mathrm{Im}\,\gamma=0$) and up to the solver tolerance: with
+self-steepening off ($\tau_\mathrm{shock}=0$) and no Raman the energy
+$\int|A|^2\mathrm{d}T$ is conserved; with self-steepening on (the default) it
+is the photon number
+$\int|\tilde A|^2/(\omega_0+\Omega)\,\mathrm{d}\Omega$ that is conserved,
+also with Raman, which hands energy to the medium (the energy of a Raman
+soliton decreases while its photon number does not).
+
 8. Precision
 ------------
 
