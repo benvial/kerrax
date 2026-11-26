@@ -15,6 +15,13 @@ from importlib.metadata import PackageNotFoundError, version  # noqa: E402
 from kerrax import conventions  # noqa: E402
 from kerrax._grid import Grid  # noqa: E402
 from kerrax._pulses import gaussian_pulse, sech_pulse  # noqa: E402
+from kerrax._raman import (  # noqa: E402
+    DampedOscillator,
+    HollenbeckCantrell,
+    LinAgrawal,
+    RamanResponse,
+    SampledRaman,
+)
 from kerrax._solitons import (  # noqa: E402
     dispersion_length,
     nonlinear_length,
@@ -30,9 +37,14 @@ except PackageNotFoundError:  # pragma: no cover - source tree without install
     __version__ = "0+unknown"
 
 __all__ = [
+    "DampedOscillator",
     "Grid",
+    "HollenbeckCantrell",
+    "LinAgrawal",
     "PropagationError",
+    "RamanResponse",
     "RamanWindowWarning",
+    "SampledRaman",
     "__version__",
     "conventions",
     "dispersion_length",
