@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 import jax.numpy as jnp
 import numpy as np
@@ -9,6 +10,7 @@ from jax import Array
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
+from kerrax._gfem import gfem_parameters, gfem_parameters_from_arrays
 from kerrax._grid import Grid
 from kerrax._pytree import register_fields
 from kerrax._raman import RamanResponse
@@ -163,6 +165,149 @@ class Waveguide:
             ("carrier_frequency", _checked_carrier(self.carrier_frequency)),
         ):
             object.__setattr__(self, name, value)
+
+    @classmethod
+    def from_gfem(
+        cls,
+        mode,
+        kerr=None,
+        *,
+        carrier_frequency: float,
+        dispersion: Literal["taylor", "table"],
+        gamma: ArrayLike | None = None,
+        raman: RamanResponse | None = None,
+        shock_time: ArrayLike | None = None,
+    ) -> "Waveguide":
+        r"""A waveguide from a gfem port-mode result and its Kerr coefficients.
+
+        Reads the attributes of ``mode`` (``frequency``, ``gamma``, ``beta_2``,
+        ``beta_3``, ``port``, ``mode``) and ``kerr`` (``frequency``,
+        ``gamma_nl``, ``port``, ``mode``) without importing gfem; install gfem
+        yourself. Everything is converted to kerrax's conventions
+        ($\beta=\mathrm{Im}\,\gamma^\mathrm{gfem}$,
+        $\alpha=2\,\mathrm{Re}\,\gamma^\mathrm{gfem}$,
+        $\beta_k=\mathrm{Re}\,\beta_k^\mathrm{gfem}$, $\gamma_\mathrm{NL}$
+        copied). Only the chosen route enters the waveguide, so a gradient never
+        touches gfem's $\beta_k$ on the table route (gfem refuses those).
+
+        Args:
+            mode: A gfem port-mode result.
+            kerr: gfem's Kerr coefficients of the same mode, or ``None``.
+            carrier_frequency: Hz; must be a row of the mode's frequencies
+                (e.g. ``c / 1.55e-6``). Set on the waveguide.
+            dispersion: ``"taylor"`` gives $(\beta_2,\beta_3)$ and the loss at
+                the carrier row; ``"table"`` gives $\beta(\omega)$ and
+                $\alpha(\omega)$ over gfem's band (a not-a-knot spline, continued
+                linearly in $\beta$ and held in $\alpha$ outside it). Required.
+            gamma: $\gamma_\mathrm{NL}$ in 1/(W m) when ``kerr`` is ``None``.
+                For a 2D line port, read $|A|^2$ as W/m.
+            raman: A Raman response, or ``None``.
+            shock_time: Self-steepening time in s, or ``None``.
+
+        Raises:
+            ValueError: both or neither of ``kerr`` and ``gamma``, a Taylor
+                route without ``beta_2``, a carrier that is not a row, or
+                ``kerr`` of another mode.
+            TypeError: a missing attribute, or a traced frequency.
+        """
+        params = gfem_parameters(mode, kerr, carrier_frequency=carrier_frequency)
+        return cls._from_gfem_parameters(
+            params,
+            dispersion=dispersion,
+            gamma=gamma,
+            raman=raman,
+            shock_time=shock_time,
+        )
+
+    @classmethod
+    def from_gfem_arrays(
+        cls,
+        frequency,
+        propagation_constant,
+        gamma_nl=None,
+        *,
+        carrier_frequency: float,
+        dispersion: Literal["taylor", "table"],
+        beta_2=None,
+        beta_3=None,
+        gamma: ArrayLike | None = None,
+        raman: RamanResponse | None = None,
+        shock_time: ArrayLike | None = None,
+    ) -> "Waveguide":
+        r"""As :meth:`from_gfem`, from arrays in gfem's conventions.
+
+        Args:
+            frequency: Row frequencies in Hz (static), shape ``(n,)``.
+            propagation_constant: gfem's complex $\gamma=\alpha_f+i\beta$ in
+                1/m, shape ``(n,)`` (not the nonlinear coefficient).
+            gamma_nl: gfem's $\gamma_\mathrm{NL}$ per row in 1/(W m), or ``None``.
+            carrier_frequency: Hz; must be a row.
+            dispersion: ``"taylor"`` or ``"table"`` (required).
+            beta_2: gfem's $\beta_2$ per row (needed by ``"taylor"``).
+            beta_3: gfem's $\beta_3$ per row, optional.
+            gamma: $\gamma_\mathrm{NL}$ when ``gamma_nl`` is ``None``.
+            raman: A Raman response, or ``None``.
+            shock_time: Self-steepening time in s, or ``None``.
+
+        Raises:
+            ValueError: as :meth:`from_gfem`.
+        """
+        if dispersion == "table":  # the Taylor leaves never enter the computation
+            beta_2 = beta_3 = None
+        params = gfem_parameters_from_arrays(
+            frequency,
+            propagation_constant,
+            gamma_nl,
+            carrier_frequency=carrier_frequency,
+            beta_2=beta_2,
+            beta_3=beta_3,
+        )
+        return cls._from_gfem_parameters(
+            params,
+            dispersion=dispersion,
+            gamma=gamma,
+            raman=raman,
+            shock_time=shock_time,
+        )
+
+    @classmethod
+    def _from_gfem_parameters(
+        cls, params, *, dispersion, gamma, raman, shock_time
+    ) -> "Waveguide":
+        if dispersion not in ("taylor", "table"):
+            raise ValueError(
+                f"dispersion must be 'taylor' or 'table', got {dispersion!r}."
+            )
+        nl = params["nonlinear_coefficient"]
+        if nl is not None and gamma is not None:
+            raise ValueError(
+                "both the gfem Kerr coefficients and gamma were given: pass one."
+            )
+        if nl is None and gamma is None:
+            raise ValueError(
+                "no nonlinear coefficient: pass the result of gfem.kerr_nonlinearity "
+                "(kerr / gamma_nl), or gamma= in 1/(W m)."
+            )
+        if dispersion == "taylor":
+            coeffs = params["dispersion_coefficients"]
+            if coeffs is None:
+                raise ValueError(
+                    "dispersion='taylor' needs beta_2, which this result lacks "
+                    "(a driven result's port mode): use dispersion='table'."
+                )
+            disp, alpha = coeffs, params["carrier_alpha"]
+        else:
+            w = params["angular_frequency"]
+            disp = Tabulated(w, params["phase_constant"])
+            alpha = Tabulated(w, params["alpha"])
+        return cls(
+            dispersion=disp,
+            gamma=nl if gamma is None else gamma,
+            alpha=alpha,
+            raman=raman,
+            shock_time=shock_time,
+            carrier_frequency=params["carrier_frequency"],
+        )
 
     def _check_grid(self, grid: Grid) -> None:
         r"""Raise ``ValueError`` if ``grid`` does not suit this waveguide.

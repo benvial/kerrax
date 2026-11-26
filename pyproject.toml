@@ -88,6 +88,9 @@ select = ["ALL"]
   "SLF001",  # private-member-access
 ]
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"gfem".msg = "kerrax never imports gfem: read arrays by attribute"
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
