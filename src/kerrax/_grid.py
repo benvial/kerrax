@@ -32,10 +32,11 @@ class Grid:
     r"""A periodic time grid with its Fourier axis and carrier.
 
     The grid has $N$ points over the window $T_w$, so $\Delta t=T_w/N$ (no end
-    point), with the retarded time $T_n=(n-\lfloor N/2\rfloor)\Delta t$ and the
-    offset frequency $\Omega_k=2\pi\,\mathrm{fftfreq}(N,\Delta t)_k$ in natural
-    FFT order. The carrier is the vacuum wavelength $\lambda_0$; use
-    :meth:`from_frequency` to give a frequency instead.
+    point), with the retarded time $T_n=(n-\lfloor N/2\rfloor)\Delta t$ (the fast time
+    $\tau_n$ for a resonator) and the offset frequency
+    $\Omega_k=2\pi\,\mathrm{fftfreq}(N,\Delta t)_k$ in natural FFT order. The
+    carrier is the vacuum wavelength $\lambda_0$; use :meth:`from_frequency` to give
+    a frequency instead.
 
     A grid is static (no pytree leaves): it never carries a gradient and a new
     grid retraces a jitted function.
@@ -130,9 +131,9 @@ class Grid:
 
     @property
     def time(self) -> np.ndarray:
-        r"""Retarded time $T_n$ in s, increasing, shape ``(N,)``.
+        r"""Retarded time $T_n$ (fast time $\tau_n$ for a resonator) in s.
 
-        $T_n=(n-\lfloor N/2\rfloor)\Delta t$.
+        Increasing, shape ``(N,)``: $T_n=(n-\lfloor N/2\rfloor)\Delta t$.
         """
         n = self.n_points
         return (np.arange(n) - n // 2) * self.dt
