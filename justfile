@@ -33,6 +33,15 @@ verify *args:
 front-page-data:
     JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
 
+# Re-execute the tutorials in place with the docs IPython profile (kerrax style, light/dark figure pairs): all of docs/tutorials/*.ipynb, or only those named (`just notebooks supercontinuum`).
+notebooks *names:
+    files=(); for name in {{ names }}; do files+=("docs/tutorials/$(basename "$name" .ipynb).ipynb"); done; \
+    if [ "${#files[@]}" -eq 0 ]; then files=(docs/tutorials/*.ipynb); fi; \
+    IPYTHONDIR="{{ justfile_directory() }}/docs/_ipython" JAX_PLATFORMS=cpu \
+    {{ docs_env }} jupyter nbconvert --to notebook --execute --inplace \
+        --ExecutePreprocessor.timeout=1800 --ExecutePreprocessor.record_timing=False \
+        "${files[@]}"
+
 # Build the site (strict, then the Pagefind index) into docs/_build/html.
 docs:
     {{ docs_env }} sphinx-build -n -W --keep-going docs docs/_build/html

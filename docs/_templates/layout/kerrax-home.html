@@ -37,7 +37,7 @@
       {%- for row in kerrax_front_cells %}
       <div class="row-label" role="listitem">{{ row.label }}</div>
       {%- for cell in row.cells %}
-      <figure class="cell" role="listitem">
+      <figure class="cell cell-{{ cell.name }}" role="listitem">
         <figcaption>{{ cell.caption }}</figcaption>
         <img class="only-light" src="{{ pathto('_static/front/cells/' ~ cell.name ~ '-light.svg', 1) }}" alt="" width="400" height="320" loading="lazy">
         <img class="only-dark" src="{{ pathto('_static/front/cells/' ~ cell.name ~ '-dark.svg', 1) }}" alt="" width="400" height="320" loading="lazy">

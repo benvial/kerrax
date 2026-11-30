@@ -57,6 +57,8 @@
 .cell { margin: 0; padding: 12px 14px 14px; }
 .cell figcaption { font: 400 12.5px/1.4 var(--f-text); color: var(--muted); margin: 0 0 6px; }
 .cell img { display: block; width: 100%; height: auto; aspect-ratio: 400 / 320; }
+/* the 1px ink frame around each plot (the ring-and-bus sketch has none); --ink follows the theme */
+.cell:not(.cell-ring) img { box-sizing: border-box; border: 1px solid var(--ink); }
 .cell img.only-dark { display: none; }
 html.dark .cell img.only-light { display: none; }
 html.dark .cell img.only-dark { display: block; }
