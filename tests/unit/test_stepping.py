@@ -394,15 +394,16 @@ def test_vmap_over_the_edge_patterns_matches_the_loop():
     (_, out), g = jax.jit(jax.vmap(vg, in_axes=(None, 0)))(params, fractions)
     for i, name in enumerate(patterns):
         out_l, g_l = loop[name]
-        # R: select against cond changes no value; 3 x the worst measured forward
-        # (2.8 eps, jax 0.8.3), 1.9e-15 relative.
-        assert np.max(np.abs(np.asarray(out[i]) - out_l)) <= 3 * 2.8 * EPS * np.max(
+        # R: the batched program is compiled differently (selects, fusion), so it
+        # rounds differently; the single-block replay shows the same noise. 3 x the
+        # worst measured forward (15.0 eps, jax 0.12.1), 1.0e-14 relative.
+        assert np.max(np.abs(np.asarray(out[i]) - out_l)) <= 3 * 15.0 * EPS * np.max(
             np.abs(out_l)
         ), name
         g_v = _flat_gradient(jax.tree.map(lambda a, i=i: a[i], g))
         # R: the batched program sums the cotangents differently; normwise, 3 x the
-        # worst measured (15.4 eps, jax 0.8.3), 1.0e-14.
-        assert np.linalg.norm(g_v - g_l) <= 3 * 15.4 * EPS * np.linalg.norm(g_l), name
+        # worst measured (63.0 eps, jax 0.12.1), 4.2e-14. A structural error is O(1).
+        assert np.linalg.norm(g_v - g_l) <= 3 * 63.0 * EPS * np.linalg.norm(g_l), name
 
 
 def test_single_slot_blocks_equal_two_direct_steps():
