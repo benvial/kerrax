@@ -55,6 +55,16 @@ exclude_patterns = [
 myst_enable_extensions = ["colon_fence", "dollarmath", "deflist", "substitution"]
 myst_heading_anchors = 3  # "#section" links to h1-h3 headings
 nb_execution_mode = "off"  # no notebook is executed by the build
+nb_merge_streams = True  # one output box per cell, not one per print()
+nb_output_stderr = "warn"  # stray stderr is a warning, so -W fails on it
+
+# --- Figure pipeline ------------------------------------------------------------
+# `just notebooks` executes the tutorials in place with IPYTHONDIR=docs/_ipython,
+# whose startup file applies the kerrax matplotlib style (docs/_mpl) and gives
+# every figure a text/html light/dark pair next to its plain image/png
+# (docs/_ext/kerrax_figures.py). MyST-NB's HTML priority puts text/html before
+# image/png, so the site shows the pair and Jupyter or GitHub the plain PNG.
+# --- end figure pipeline --------------------------------------------------------
 
 # --- Docstrings: kerrax uses Google style ---------------------------------------
 napoleon_google_docstring = True
@@ -88,7 +98,10 @@ html_theme_options = {
     "dark_logo": "_static/logo/kerrax-lockup-dark.svg",
     "nav_links": [
         {"title": "Get started", "url": "get-started"},
+        {"title": "Tutorials", "url": "tutorials/supercontinuum"},
+        {"title": "How-to", "url": "howto/dispersion-table"},
         {"title": "Theory", "url": "conventions"},
+        {"title": "Validation", "url": "validation/dudley"},
         {"title": "API", "url": "api/index"},
     ],
     "nav_links_align": "right",
@@ -103,8 +116,10 @@ html_sidebars = {"**": ["sidebars/localtoc.html"]}
 html_context = {
     # The footer's Project group (partials/site-foot.html): (title, docname).
     "kerrax_project_links": [
-        ("Licence", "project/licence"),
+        ("Glossary", "glossary"),
         ("Release notes", "project/release-notes"),
+        ("Licence", "project/licence"),
+        ("Contributing", "project/contributing"),
     ],
 }
 html_show_sphinx = False
