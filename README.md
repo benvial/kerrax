@@ -94,6 +94,6 @@ arrays can also come from anywhere through `Waveguide.from_gfem_arrays`.
 
 ```python
 fiber = kx.Waveguide.from_gfem(
-    mode, kerr, carrier_frequency=3e8 / 1.55e-6, dispersion="taylor"
+    mode, kerr, carrier_frequency=scipy.constants.c / 1.55e-6, dispersion="taylor"
 )
 ```
