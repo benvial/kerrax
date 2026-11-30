@@ -107,6 +107,12 @@ select = ["ALL"]
 "docs/**/*.py" = [
   "INP001",  # implicit-namespace-package (Sphinx configuration, not a package)
 ]
+"docs/tutorials/*.ipynb" = [
+  "D103",  # undocumented public function: a tutorial cell is narrated in the markdown above it
+  "E501",  # long line: f-strings of printed results do not wrap
+  "S101",  # assert: a tutorial check fails loudly
+  "T201",  # print: the tutorials report their results on stdout
+]
 "examples/**/*.py" = [
   "INP001",  # implicit-namespace-package
   "T201",  # print: the examples report their results on stdout
