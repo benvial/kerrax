@@ -427,7 +427,7 @@ def test_plan_and_replay_on_a_time_axis_with_a_scan():
     # a fine fixed schedule (4096 steps per segment, RK4 error ~ (h/T)^4) as reference
     fine = jnp.full((3, 4096), 1.0 / 4096)
     ref = jnp.fft.fft(replay(s0, dz, fine, medium, "rk4ip"), axis=-1)
-    # R: global error of RK4IP about 20 rtol (ADR-measured law), x3 margin.
+    # R: global error of RK4IP about 20 rtol (measured law of the adaptive planner), x3 margin.
     assert float(jnp.linalg.norm(out - ref) / jnp.linalg.norm(ref)) < 60e-8
 
 
