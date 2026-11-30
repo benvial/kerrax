@@ -1,0 +1,12 @@
+{#- kerrax override of shibuya partials/site-foot.html: the Project group (kerrax_project_links in conf.py,
+    as docnames) and the status line (kerrax_status, from kerrax.__version__ in conf.py); no "Made with
+    Sphinx and Shibuya". -#}
+<footer class="sy-foot kerrax-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <nav class="kerrax-foot-row" aria-label="Project">
+      <span>kerrax</span>
+      {%- for title, docname in kerrax_project_links %}<a href="{{ pathto(docname) }}">{{ title }}</a>{% endfor %}
+      <span class="kerrax-foot-end">MIT licence · {{ kerrax_status }}</span>
+    </nav>
+  </div>
+</footer>

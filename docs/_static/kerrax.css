@@ -1,0 +1,462 @@
+/* The kerrax "Trace" visual world on Shibuya 2026.7.12: a bench oscilloscope beside a lab notebook.
+   A cool light-grey ground, ink, hairlines, one green trace in two steps (deep green on light
+   surfaces, laser-lit on dark ones). Indicator dots (LEDs) are the only marks for status and
+   location; small mono uppercase labels are printed on the panel like a scale.
+   Layers: 1 tokens, 2 Shibuya variable mapping, 3 components, 4 responsive.
+   Shibuya switches theme with html.light / html.dark (not prefers-color-scheme or [data-theme]),
+   so every dark value is keyed on html.dark. */
+
+/* ---------------------------------------------------------------- 1. tokens */
+:root, html.light {
+  --ground: #ebecea; --paper: #ebecea; --panel: #f6f7f5; --ink: #181a19; --ink-2: #333634; --muted: #646966;
+  --hair: #cfd2cf; --mesh: #b4b9b5;
+  /* the trace, light surfaces: deep green for text, links' underline, fills and focus (5.3:1 on the ground) */
+  --accent: #0a6e48; --accent-hover: #06573a; --accent-ink: #ffffff; --accent-soft: #cfe3d9;
+  --accent-fill: #0a6e48; --accent-fill-hover: #06573a; --accent-fill-ink: #ffffff;   /* the primary button's ground */
+  --accent-field: 10, 110, 72; --ink-field: 24, 26, 25;
+  /* indicator hues: each one job, always beside a shape and a word. Verified is blue: green is the signal. */
+  --ok: #1d5a94; --led-ok: #1d5a94;
+  --bad: #a64600;                          /* raises */
+  --warn: #8a5a00;                         /* warning notes */
+  --chip: #f6f7f5;
+  /* the code panel: panel on the ground; keywords deep trace, strings blue, numbers amber */
+  --code-bg: var(--panel); --code-edge: var(--hair); --code-fg: #181a19; --code-muted: #646966;
+  --syn-kw: #0a6e48; --syn-str: #1d5a94; --syn-num: #8a5a00; --syn-fn: #181a19; --syn-mod: #333634;
+  --syn-builtin: #333634; --syn-op: #646966; --syn-comment: #646966; --syn-err: #a64600;
+  --syn-hll: rgba(10, 110, 72, .08); --syn-mark: var(--accent);
+  --measure: 720px;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+  --radius: 3px;   /* controls only: buttons, inputs, the copy button. Panels are square. */
+  --f-text: "Inter Tight", system-ui, sans-serif; --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --t-display: 300 clamp(40px, 4.6vw, 64px)/1.02 var(--f-text);
+  --t-h1: 500 40px/1.1 var(--f-text);
+  --t-h2: 500 24px/1.25 var(--f-text);
+  --t-h3: 500 17px/1.4 var(--f-text);
+  --t-body: 400 16.5px/1.62 var(--f-text);
+  --t-small: 400 14px/1.5 var(--f-text);
+  --t-label: 500 11px/1.4 var(--f-mono);   /* the printed panel label; uppercase via the rules below */
+  --t-code: 400 13px/1.7 var(--f-mono);
+  --t-data: 400 11.5px/1.4 var(--f-mono);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: light;
+}
+html.dark {
+  --ground: #151817; --paper: #151817; --panel: #1c201e; --ink: #e8ebe9; --ink-2: #c3c8c5; --muted: #949a96;
+  --hair: #2c312e; --mesh: #444b47;
+  /* dark: laser-lit for text, LEDs and focus (7.9:1 on the ground); the button is laser with dark ink (white fails) */
+  --accent: #2fc46a; --accent-hover: #3ccf75; --accent-ink: #0c0f0e; --accent-soft: #1f3a2c;
+  --accent-fill: #12a84a; --accent-fill-hover: #2fc46a; --accent-fill-ink: #0c0f0e;
+  --accent-field: 47, 196, 106; --ink-field: 232, 235, 233;
+  --ok: #7fb2ea; --led-ok: #7fb2ea; --bad: #f0904a; --warn: #e0a83a;
+  --chip: #1c201e;
+  --code-bg: #101312; --code-edge: #2c312e; --code-fg: #e8ebe9; --code-muted: #949a96;
+  --syn-kw: #2fc46a; --syn-str: #7fb2ea; --syn-num: #e0a83a; --syn-fn: #e8ebe9; --syn-mod: #c3c8c5;
+  --syn-builtin: #c3c8c5; --syn-op: #949a96; --syn-comment: #949a96; --syn-err: #f0904a;
+  --syn-hll: rgba(47, 196, 106, .12);
+  color-scheme: dark;
+}
+
+/* ------------------------------------------------- 2. Shibuya variable mapping */
+html.light, html.dark {
+  --sy-c-background: var(--ground);
+  --sy-c-background-dropback: var(--ground);
+  --sy-c-text: var(--ink-2);
+  --sy-c-light: var(--muted);
+  --sy-c-bold: var(--ink);
+  --sy-c-heading: var(--ink);
+  --sy-c-link: var(--ink);
+  --sy-c-link-hover: var(--accent);
+  --sy-c-border: var(--hair);
+  --sy-c-divider: var(--hair);
+  --sy-c-surface: transparent;
+  --sy-c-overlay: transparent;
+  --sy-c-foot-background: var(--ground);
+  --sy-c-foot-divider: var(--hair);
+  --sy-c-foot-text: var(--muted);
+  --sy-s-navbar-height: 60px;
+  --accent-9: var(--accent); --accent-10: var(--accent-hover); --accent-contrast: var(--accent-ink);
+  --accent-a3: var(--accent-soft); --accent-a4: var(--accent-soft); --accent-a8: var(--accent-soft);
+  --accent-a11: var(--accent); --color-surface-accent: transparent;
+  /* yue (article typography) */
+  --yue-c-text: var(--ink-2); --yue-c-heading: var(--ink); --yue-c-bold: var(--ink);
+  --yue-c-link-1: var(--ink); --yue-c-link-2: var(--accent); --yue-c-link-border: var(--mesh);
+  --yue-c-code-text: var(--ink); --yue-c-code-background: transparent;
+  --yue-c-caption: var(--muted); --yue-c-hr: var(--hair);
+  --yue-c-table-border: var(--hair); --yue-c-th-background: transparent; --yue-c-th-border: var(--ink);
+  --yue-c-td-border: var(--hair); --yue-c-row-background: transparent;
+  --yue-c-ul-marker: var(--muted); --yue-c-ol-marker: var(--muted);
+  --yue-c-quote: var(--ink-2); --yue-c-quote-border: var(--hair); --yue-c-quote-symbol: var(--muted);
+  /* code */
+  --code-block-background: var(--code-bg);
+  --code-block-highlight: var(--syn-hll);
+  --code-block-caption-background: transparent;
+  --syntax-text: var(--code-fg);
+  --syntax-comment: var(--syn-comment);
+  /* API signatures: ink names, the signature is a label row, not a highlight */
+  --sig-name: var(--ink); --sig-property: var(--muted); --sig-param: var(--ink); --sig-typehint: var(--ink-2);
+  /* MyST-NB */
+  --mystnb-source-bg-color: var(--code-bg);
+  --mystnb-source-border-color: var(--code-edge);
+  --mystnb-source-margin-color: var(--code-edge);
+  --mystnb-source-border-radius: 0;
+  --mystnb-stdout-bg-color: transparent;
+  --mystnb-stdout-border-color: var(--hair);
+  --mystnb-stderr-bg-color: transparent;
+  --mystnb-stderr-border-color: var(--ink);
+  --mystnb-traceback-bg-color: transparent;
+  --mystnb-traceback-border-color: var(--ink);
+  --mystnb-scrollbar-thumb-color: var(--mesh);
+  --mystnb-scrollbar-thumb-hover-color: var(--muted);
+  --mystnb-scrollbar-thumb-border-radius: 0;
+}
+
+/* ------------------------------------------------------- 3a. browser surfaces */
+html { scrollbar-color: var(--mesh) transparent; }
+body { background: var(--ground); color: var(--ink-2); font: var(--t-body); caret-color: var(--accent); }
+::selection { background: var(--accent-soft); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+a { text-underline-offset: 3px; }
+*, *::before, *::after { box-shadow: none !important; }  /* flat: no shadows anywhere */
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* the indicator: a 6px LED. Lit in the signal red for "you are here", unlit (transparent) elsewhere
+   so labels keep one alignment. */
+.globaltoc a::before, .localtoc a::before, .sy-head-links a[aria-current]::before {
+  content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: transparent; }
+
+/* ------------------------------------------------------------- 3b. header */
+.sy-head { background: var(--ground); border-bottom: 1px solid var(--hair); }
+.sy-head-blur { display: none; }
+.sy-head-inner { padding-left: var(--s-6); padding-right: var(--s-6); gap: var(--s-6); }
+.sy-head-brand img { height: 21px; width: auto; }
+.sy-head-links { margin-left: 0; }
+/* nav: printed labels, mono uppercase; the current one carries the lit LED */
+.sy-head-links a, .sy-head-links button {
+  font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); padding: 5px 0; }
+.sy-head-links a { display: inline-flex; align-items: center; gap: 8px; position: relative; transition: color .2s var(--ease-out); }
+.sy-head-links ul { display: flex; gap: var(--s-6); }
+.sy-head-links a:hover { color: var(--accent); }
+.sy-head-links a[aria-current] { color: var(--ink); }
+.sy-head-links a[aria-current]::before { background: var(--accent); }
+.searchbox input { font: var(--t-small); background: var(--panel); border: 1px solid var(--hair); border-radius: var(--radius); padding: 7px 12px; color: var(--ink); min-width: 220px; }
+.searchbox input::placeholder { color: var(--muted); }
+.searchbox kbd { font: var(--t-label) !important; background: none !important; border: 0 !important; border-radius: 0; color: var(--muted); }
+/* utility buttons: theme switch, Menu. A labelled key: mono uppercase, hairline, 4px corners. */
+.sy-head-actions { gap: var(--s-3); }
+.sy-head-actions button.theme-switch, .sy-head-actions button.kerrax-menu {
+  height: auto; font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2);
+  background: var(--panel); border: 1px solid var(--hair); border-radius: var(--radius); padding: 7px 10px; cursor: pointer;
+  transition: color .2s var(--ease-out), border-color .2s var(--ease-out); }
+.sy-head-actions button.theme-switch:hover, .sy-head-actions button.kerrax-menu:hover { color: var(--ink); border-color: var(--ink); }
+.theme-switch > span { display: none; align-items: center; gap: 7px; }
+html[data-color-mode="auto"] .kerrax-theme-auto, html:not([data-color-mode]) .kerrax-theme-auto,
+html[data-color-mode="light"] .kerrax-theme-light, html[data-color-mode="dark"] .kerrax-theme-dark { display: inline-flex; }
+.theme-switch > span::before, .kerrax-menu > span::before { content: ""; width: 14px; height: 14px; flex: none; }
+.kerrax-theme-auto { --gi: var(--gi-sun-moon); } .kerrax-theme-light { --gi: var(--gi-sun); } .kerrax-theme-dark { --gi: var(--gi-moon); }
+.theme-switch > span::before, .kerrax-menu > span::before { -webkit-mask: var(--gi) center / contain no-repeat; mask: var(--gi) center / contain no-repeat; background-color: currentColor; }
+.kerrax-menu { display: none; color: var(--ink) !important; padding: 7px 12px !important; }
+.kerrax-menu > span { display: inline-flex; align-items: center; gap: 7px; }
+.kerrax-menu-closed { --gi: var(--gi-menu); } .kerrax-menu-open { --gi: var(--gi-x); }
+.kerrax-menu .kerrax-menu-open, .kerrax-menu[aria-expanded="true"] .kerrax-menu-closed { display: none; }
+.kerrax-menu[aria-expanded="true"] .kerrax-menu-open { display: inline-flex; }
+.kerrax-drawer-tree { display: none; }
+
+/* ------------------------------------------------------ 3c. sidebar + TOC */
+@media (min-width: 900px) {
+  #lside { width: 248px; border-right: 1px solid var(--hair); }
+  #lside .sy-scrollbar { padding: var(--s-6) var(--s-5) var(--s-6) var(--s-6); }
+}
+.globaltoc { font: var(--t-small); padding-bottom: 0; }
+/* group captions and "On this page": printed labels */
+.globaltoc .caption, .localtoc > h3, .sy-rside-inner > div > h3 {
+  font: var(--t-label) !important; color: var(--muted); text-transform: uppercase !important; letter-spacing: .08em !important;
+  border-top: 0; padding: 0; margin: 0 0 var(--s-2); }
+.globaltoc ul + .caption { margin-top: var(--s-6); }
+.globaltoc .caption + ul { margin-bottom: 0; }
+.globaltoc li { margin: 0; }
+.globaltoc li > ul, .globaltoc li.toctree-l1 > ul { margin-left: 0; border-left: 0; font-size: inherit; }
+.globaltoc li.toctree-l2 { border-left: 0; margin-left: 0; padding-left: var(--s-4); }
+.globaltoc li > button { display: none; }
+.globaltoc a, .localtoc a {
+  display: flex; align-items: center; gap: 10px; padding: 4px 0; text-decoration: none; color: var(--ink-2); }
+.globaltoc a::before, .localtoc a::before { margin-left: -16px; }   /* the LED hangs in the gutter */
+.globaltoc, .localtoc > ul { padding-left: 16px; }
+.globaltoc .caption { margin-left: -16px; }
+/* collapsible groups (kerrax.js 5): the caption is the toggle, its chevron at the right edge */
+.globaltoc .kerrax-toc-toggle {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); width: 100%; cursor: pointer;
+  font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; }
+.globaltoc .kerrax-toc-toggle::after {
+  content: ""; flex: none; width: 5px; height: 5px; margin-right: 4px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform .15s; }
+.globaltoc .kerrax-toc-toggle[aria-expanded="true"]::after { transform: rotate(45deg) translate(-1px, -1px); }
+.globaltoc .kerrax-toc-toggle:hover { color: var(--ink); }
+.globaltoc .kerrax-toc-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.globaltoc ul[hidden] { display: none; }
+.globaltoc .caption:has(+ ul[hidden]) { margin-bottom: 0; }
+.globaltoc ul[hidden] + .caption { margin-top: var(--s-4); }
+.globaltoc a:hover, .localtoc a:hover, .localtoc > ul li > a:hover { color: var(--ink); }
+.globaltoc a.current[href="#"] { color: var(--ink); font-weight: 500; }
+.globaltoc a.current[href="#"]::before { background: var(--accent); }
+.localtoc { font: var(--t-small); }
+.localtoc a { overflow-wrap: anywhere; }
+.localtoc > ul > li ul { padding-left: var(--s-4); }
+.localtoc > ul li { margin: 0; }
+.localtoc > ul li.active > a { color: var(--ink); font-weight: 500; }
+.localtoc > ul li.active > a::before { background: var(--accent); }
+@media (min-width: 1100px) {
+  #rside { width: 220px; }
+  .sy-rside-inner { padding: var(--s-6) var(--s-5) !important; top: 60px !important; }
+}
+
+/* ------------------------------------------------------- 3d. article + type */
+/* the reading column: paper on the grey ground the header and sidebars sit on */
+.sy-main { background: var(--paper); }
+.sy-main > .flex > div { padding: var(--s-6) var(--s-7) var(--s-8); max-width: none; }
+.yue { font: var(--t-body); color: var(--ink-2); }
+.yue section > :not(h1, section), .yue > :not(section) { max-width: var(--measure); }
+.yue h1 { font: var(--t-h1); letter-spacing: -.025em; color: var(--ink); margin: 0 0 var(--s-5); text-wrap: balance; }
+/* h2: a panel division. A full-measure hairline above, the heading under it. */
+.yue h2 { font: var(--t-h2); letter-spacing: -.012em; color: var(--ink); margin: var(--s-8) 0 var(--s-3); padding-top: var(--s-4);
+  border-top: 1px solid var(--hair); max-width: var(--measure); }
+.yue h3 { font: var(--t-h3); color: var(--ink); margin: var(--s-6) 0 var(--s-2); }
+.yue p { margin: 0 0 var(--s-4); }
+.yue strong { color: var(--ink); font-weight: 500; }
+/* prose links (the Ink Link Rule): ink on a green underline; the text turns green on hover */
+.yue a { color: var(--ink); font-weight: 500; text-decoration-color: var(--accent); text-decoration-thickness: 1px;
+  transition: color .2s var(--ease-out), text-decoration-color .2s var(--ease-out); }
+.yue a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.yue code, .yue p > code, .yue li > code { font: .86em var(--f-mono); color: var(--ink); background: var(--chip); padding: .1em .32em; font-weight: 400; border-radius: 2px; }
+.yue a code { color: inherit; }
+.yue :is(h1, h2, h3, dt.sig, .tag, figcaption) code, .yue dt.sig code { background: none; padding: 0; }
+.yue a.headerlink { color: var(--muted); font-family: var(--f-mono); font-weight: 400; }
+.yue ul > li::marker { color: var(--muted); }
+.yue hr { border-color: var(--hair); }
+.yue table { font: var(--t-small); }
+/* tables: horizontal rules only, figures aligned */
+.yue table { border: 0; }
+.yue :is(.table-wrapper, .table-container) { border: 0 !important; border-radius: 0; }
+.yue table :is(th, td) { border-left: 0 !important; border-right: 0 !important; }
+.yue thead th { border-top: 1px solid var(--ink); font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); }
+/* breadcrumbs: a quiet line above the title (titles may hold "kerrax", so no uppercase here) */
+.sy-breadcrumbs { position: static; background: none; padding: var(--s-6) var(--s-7) 0; display: block !important; }
+.sy-breadcrumbs-inner { border-bottom: 0; padding: 0; }
+.sy-breadcrumbs ol { font: var(--t-data); color: var(--muted); }
+.sy-breadcrumbs ol a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.sy-breadcrumbs ol a:hover { color: var(--accent); }
+.sy-breadcrumbs ol strong { font-weight: 400; color: var(--muted); }
+.sy-breadcrumbs .md\:hidden, .sy-breadcrumbs .xl\:hidden { display: none !important; }
+.sy-breadcrumbs + .flex > div { padding-top: var(--s-3); }
+.back-to-top { display: none !important; }
+.copy-page-wrapper { display: none; }
+
+/* --------------------------------------------- 3e. code: a light panel in light mode, dark in dark */
+.highlight, .literal-block-wrapper { --margin: var(--s-5); --radius: 0; }
+.yue div[class^="highlight-"], .yue div.highlight-default { margin: var(--s-5) 0; position: relative; }
+.highlight > pre {
+  font: var(--t-code); border: 1px solid var(--code-edge); border-radius: 0; background: var(--code-bg); color: var(--code-fg);
+  padding: var(--s-4) var(--s-5); scrollbar-color: var(--mesh) transparent; }
+.highlight ::selection { background: var(--accent-soft); color: var(--ink); }
+/* the decisive line: a 2px signal edge over a faint red wash, edge to edge */
+.highlight .hll { background: linear-gradient(90deg, var(--syn-mark) 0 2px, var(--syn-hll) 2px); }
+html.light .highlight span[class], html.dark .highlight span[class] { color: inherit; font-style: normal; font-weight: inherit; }
+html:is(.light,.dark) .highlight span:is(.k,.kn,.kd,.kr,.kp,.ow) { color: var(--syn-kw); font-weight: 500; }
+html:is(.light,.dark) .highlight span.gp { color: var(--code-muted); }
+html:is(.light,.dark) .highlight span:is(.kc,.bp,.m,.mi,.mf,.mh,.mo,.mb,.il) { color: var(--syn-num); }
+html:is(.light,.dark) .highlight span:is(.nn,.kt) { color: var(--syn-mod); }
+html:is(.light,.dark) .highlight span:is(.nf,.fm,.nc) { color: var(--syn-fn); font-weight: 500; }
+html:is(.light,.dark) .highlight span:is(.nd,.ne) { color: var(--syn-kw); }
+html:is(.light,.dark) .highlight span:is(.nb,.na,.nv,.vc,.nt) { color: var(--syn-builtin); }
+html:is(.light,.dark) .highlight span[class^="s"][class] { color: var(--syn-str); }
+html:is(.light,.dark) .highlight span:is(.se,.si) { color: var(--syn-kw); }
+html:is(.light,.dark) .highlight span.sd { font-style: italic; }
+html:is(.light,.dark) .highlight span.o { color: var(--syn-op); }
+html:is(.light,.dark) .highlight span:is(.p,.go) { color: var(--code-muted); }
+html:is(.light,.dark) .highlight span.err { color: var(--syn-err); }
+html:is(.light,.dark) .highlight span[class^="c"][class] { color: var(--syn-comment); font-style: italic; }
+/* sphinx-copybutton: a small labelled key on the panel */
+.yue button.copybtn {
+  top: var(--s-2) !important; right: var(--s-2) !important; width: auto; height: auto; opacity: 1;
+  display: inline-flex; align-items: center; gap: 6px;
+  font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--code-muted); background: var(--code-bg) !important;
+  border: 1px solid var(--code-edge) !important; border-radius: var(--radius); padding: 3px 8px;
+  transition: color .2s var(--ease-out), border-color .2s var(--ease-out); }
+.yue button.copybtn > svg { display: none; }
+.yue button.copybtn::before { content: ""; width: 13px; height: 13px; background-color: currentColor;
+  -webkit-mask: var(--gi-clipboard) center / contain no-repeat; mask: var(--gi-clipboard) center / contain no-repeat; }
+.yue button.copybtn.success::before { -webkit-mask-image: var(--gi-clipboard-check); mask-image: var(--gi-clipboard-check); }
+.yue button.copybtn::after { all: unset; content: "copy"; }
+.yue button.copybtn.success::after { content: "copied"; }
+.yue button.copybtn.success { color: var(--ok); }
+.yue button.copybtn:hover { color: var(--code-fg); border-color: var(--code-fg) !important; }
+
+/* ------------------------------------------------------------ 3f. notes
+   A panel with a hairline edge; the title is a printed label led by an LED in the note's hue. */
+.yue .admonition {
+  --hue: var(--muted);
+  display: block; border: 1px solid var(--hair); border-radius: 0; background: var(--panel);
+  padding: var(--s-4) var(--s-5); margin: var(--s-5) 0; font: var(--t-small); color: var(--ink-2); }
+.yue .admonition:is(.tip, .hint) { --hue: var(--led-ok); }
+.yue .admonition.important { --hue: var(--ink); }
+.yue .admonition:is(.warning, .caution, .attention) { --hue: var(--warn); }
+.yue .admonition:is(.danger, .error) { --hue: var(--bad); }
+.yue .admonition > p.admonition-title {
+  display: flex; align-items: center; gap: 10px; float: none; margin: 0 0 var(--s-2); padding: 0; background: none;
+  font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); }
+.yue .admonition > p.admonition-title::before { content: ""; position: static; width: 7px; height: 7px; flex: none; border-radius: 50%;
+  background: var(--hue); -webkit-mask: none; mask: none; }
+.yue .admonition::before, .yue .admonition::after { display: none !important; }
+.yue .admonition > p:last-child { margin-bottom: 0; }
+
+/* ------------------------------------------------------------ 3h. figures */
+.yue figcaption, .yue .caption { font: var(--t-small); color: var(--muted); margin-top: var(--s-2); }
+
+/* ------------------------------------------------------------ 3i. pager */
+.navigation { border-top: 1px solid var(--hair); max-width: var(--measure); margin-top: var(--s-8); padding-top: 0; gap: var(--s-4); }
+.navigation a { padding: var(--s-4) 0; text-decoration: none; font: var(--t-small); color: var(--muted); display: flex; align-items: center; gap: var(--s-3); }
+.navigation-next a { justify-content: flex-end; }
+.navigation a > i { flex: none; width: 18px; height: 18px; color: var(--muted); transition: transform .2s var(--ease-out), color .2s var(--ease-out); }
+.navigation i.chevron-left { --icon-url: var(--gi-arrow-left); } .navigation i.chevron-right { --icon-url: var(--gi-arrow-right); }
+.navigation-prev a:hover > i { transform: translateX(-3px); } .navigation-next a:hover > i { transform: translateX(3px); }
+.navigation .page-info > span { font: var(--t-label); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.navigation .page-info .title { font: 500 18px/1.35 var(--f-text); color: var(--ink); transition: color .2s var(--ease-out); }
+.navigation a:hover .title, .navigation a:hover > i { color: var(--accent); }
+
+/* ------------------------------------------------------------ 3j. MyST-NB cells */
+.yue div.cell div.cell_input { border: 1px solid var(--code-edge); border-left-width: 1px; border-radius: 0; background: var(--code-bg); }
+.yue div.cell div.cell_input .highlight > pre { border: 0; }
+.yue div.cell_output .output.stream, .yue div.cell_output .output.text_plain { border: 0; border-left: 1px solid var(--mesh); padding-left: var(--s-4); }
+.yue div.cell_output pre { font: var(--t-code); color: var(--ink-2); background: none; }
+
+/* ------------------------------------------------------------ 3k. API (autoapi) */
+dt.sig { font: var(--t-code); border-radius: 0; border-top: 1px solid var(--ink); background: var(--panel); }
+dt.sig:hover { background: var(--panel); }
+dt.sig .sig-name { font-weight: 500; }
+
+/* ------------------------------------------------------------ 3l. footer */
+.sy-foot.kerrax-foot { border-top: 1px solid var(--hair); padding: var(--s-5) 0 var(--s-7); }
+.kerrax-foot .sy-foot-inner { padding-left: var(--s-6); padding-right: var(--s-6); }
+.kerrax-foot-row { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); font: var(--t-data); color: var(--muted); }
+.kerrax-foot-row a { color: var(--ink-2); text-decoration: none; }
+.kerrax-foot-row a:hover { color: var(--accent); }
+.kerrax-foot-end { margin-left: auto; }
+
+/* ------------------------------------------------------------ 3m. search (Pagefind Component UI)
+   _templates/searchbox.html. Pagefind themes through --pf-* variables, set here on html.light /
+   html.dark, which outrank its :root defaults. Its own rules carry three-ID specificity (the
+   :is(*, #\#) trick) and every .pf-* element gets `all: revert`, so every declaration on a .pf-*
+   element below needs !important. */
+html.light, html.dark {
+  --pf-font: var(--f-text);
+  --pf-text: var(--ink); --pf-text-secondary: var(--ink-2); --pf-text-muted: var(--muted);
+  --pf-background: var(--ground); --pf-border: var(--hair); --pf-border-focus: var(--ink);
+  --pf-hover: transparent; --pf-skeleton: var(--hair); --pf-skeleton-shine: var(--ground);
+  --pf-mark: var(--ink); --pf-scroll-shadow: transparent;
+  --pf-shadow-sm: none; --pf-shadow-md: none; --pf-shadow-lg: none;
+  --pf-outline-focus: var(--accent); --pf-outline-width: 2px; --pf-outline-offset: 3px;
+  --pf-border-radius: 0;
+  --pf-input-height: 36px; --pf-input-font-size: 16.5px;
+  --pf-summary-font-size: 14px; --pf-result-title-font-size: 16.5px; --pf-result-excerpt-font-size: 14px;
+  --pf-results-gap: 0;
+  --pf-modal-max-width: var(--measure); --pf-modal-top: 12dvh;
+  --pf-modal-backdrop: color-mix(in srgb, var(--ground) 86%, transparent);
+}
+.kerrax-search { display: flex; align-items: center; }
+.kerrax-search:has(pagefind-modal-trigger:defined) > form.searchbox { display: none; }
+.kerrax-search > pagefind-modal-trigger:not(:defined) { display: none; }
+/* Without the Pagefind index the modal never upgrades; the script has moved it to <body>, so
+   hide it there too, or its footer link shows as bare text at the top of the page. */
+pagefind-modal:not(:defined) { display: none; }
+.kerrax-search > pagefind-modal-trigger { min-width: 220px; color-scheme: inherit; }
+.kerrax-search .pf-trigger-btn {
+  font: var(--t-label) !important; text-transform: uppercase !important; letter-spacing: .08em !important;
+  padding: 0 12px !important; gap: var(--s-3) !important; background: var(--panel) !important; border-radius: var(--radius) !important;
+  transition: color .2s var(--ease-out), border-color .2s var(--ease-out) !important; }
+.kerrax-search .pf-trigger-icon { color: var(--muted) !important; }
+.kerrax-search .pf-trigger-btn:hover .pf-trigger-text { color: var(--ink) !important; }
+.kerrax-search .pf-trigger-key { font: var(--t-label) !important; color: var(--muted) !important; background: none !important;
+  border: 0 !important; border-radius: 0 !important; min-width: 0 !important; height: auto !important; padding: 0 !important; }
+#kerrax-search-modal { color-scheme: inherit; scrollbar-color: var(--mesh) transparent; }
+#kerrax-search-modal dialog.pf-modal { border: 1px solid var(--hair) !important; border-radius: 0 !important; }
+#kerrax-search-modal pagefind-modal-header { padding: var(--s-3) var(--s-5) !important; border-bottom: 1px solid var(--ink) !important; }
+#kerrax-search-modal pagefind-modal-body { padding: var(--s-2) var(--s-5) var(--s-5) !important; scrollbar-color: var(--mesh) transparent; }
+#kerrax-search-modal pagefind-modal-footer { padding: var(--s-3) var(--s-5) !important; font: var(--t-data) !important; color: var(--muted) !important; }
+#kerrax-search-modal .pf-input-wrapper::before { background-color: var(--muted) !important; }
+#kerrax-search-modal .pf-input { font: var(--t-body) !important; caret-color: var(--accent) !important; }
+#kerrax-search-modal .pf-input-clear { font: var(--t-label) !important; text-transform: uppercase !important; border-radius: var(--radius) !important; }
+#kerrax-search-modal .pf-summary { font: var(--t-data) !important; color: var(--muted) !important; margin: var(--s-2) 0 !important; }
+#kerrax-search-modal .pf-result { gap: 0 !important; border-bottom: 1px solid var(--hair) !important; padding: var(--s-3) 0 !important; }
+#kerrax-search-modal .pf-result-card { border: 0 !important; border-radius: 0 !important; background: none !important; padding: 0 !important; }
+#kerrax-search-modal .pf-result-title { font: 500 16.5px/1.35 var(--f-text) !important; }
+#kerrax-search-modal .pf-result-excerpt { font: var(--t-small) !important; color: var(--ink-2) !important; margin-top: var(--s-1) !important; }
+#kerrax-search-modal .pf-result-excerpt mark, #kerrax-search-modal .pf-heading-excerpt mark { color: var(--ink) !important; font-weight: 500 !important; }
+#kerrax-search-modal .pf-heading-chips { gap: 0 !important; padding-inline-start: var(--s-4) !important; margin-top: var(--s-2) !important; }
+#kerrax-search-modal .pf-heading-chip { border: 0 !important; border-radius: 0 !important; background: none !important; padding: var(--s-1) 0 !important; }
+#kerrax-search-modal .pf-heading-link { font: var(--t-small) !important; color: var(--ink-2) !important; }
+#kerrax-search-modal .pf-heading-excerpt { font: var(--t-small) !important; color: var(--muted) !important; }
+/* hover and the keyboard-selected entry: the signal red plus an underline (colour is never alone) */
+#kerrax-search-modal :is(.pf-result-link, .pf-heading-link):is(:hover, [data-pf-selected]) {
+  color: var(--accent) !important; text-decoration: underline !important; text-decoration-thickness: 1px !important;
+  text-underline-offset: 3px !important; }
+#kerrax-search-modal .pf-heading-link::before { color: var(--muted) !important; }
+:is(.kerrax-search, #kerrax-search-modal) :is(.pf-input, .pf-input-clear, .pf-result-link, .pf-heading-link, .pf-trigger-btn, .pf-modal-close):focus-visible {
+  outline: 2px solid var(--accent) !important; outline-offset: 3px !important; }
+#kerrax-search-modal :is(.pf-key, .pf-keyboard-key, .pf-modal-footer-key) {
+  font: var(--t-data) !important; color: var(--muted) !important; background: none !important; border-radius: 0 !important; }
+#kerrax-search-modal .pf-keyboard-hints { font: var(--t-data) !important; }
+#kerrax-search-modal .pf-empty, #kerrax-search-modal .pf-empty-text { font: var(--t-small) !important; color: var(--muted) !important; }
+.kerrax-search-page { margin-left: auto; color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.kerrax-search-page:hover { color: var(--accent); text-decoration-color: currentColor; }
+#kerrax-search-modal .pf-modal-close {
+  width: auto !important; height: auto !important; padding: 7px 10px !important; border: 1px solid var(--hair) !important;
+  border-radius: var(--radius) !important; background: var(--panel) !important; color: var(--ink-2) !important;
+  font: var(--t-label) !important; text-transform: uppercase !important; letter-spacing: .08em !important; }
+#kerrax-search-modal .pf-modal-close > svg { display: none; }
+#kerrax-search-modal .pf-modal-close::before { content: "Close"; }
+#kerrax-search-modal .pf-modal-close:hover { color: var(--ink) !important; border-color: var(--ink) !important; }
+
+/* ------------------------------------------------------------ 4. responsive
+   TOC drops at 1100; Menu + drawer replace header nav AND sidebar at 900.
+   Shibuya's compiled breakpoints are 768 (md) and 1280 (xl); these rules move them. */
+@media (min-width: 1100px) and (max-width: 1279px) {
+  #rside { position: static; transform: none; width: 220px; padding: 0; background: none; z-index: auto; overflow: visible; }
+  #rside .sy-rside-inner { position: sticky; }
+  .rside-close, .rside-overlay { display: none !important; }
+}
+.sy-main { min-width: 0; }
+#rside { flex-shrink: 0; }
+@media (max-width: 1099px) { #rside, .rside-overlay { display: none !important; } }
+@media (max-width: 899px) {
+  .kerrax-menu { display: inline-block; }
+  #lside, .lside-overlay { display: none !important; }
+  .sy-head-inner { padding-left: var(--s-4); padding-right: var(--s-4); gap: var(--s-3); }
+  body[data-expanded*=head-nav] { overflow: hidden; }
+  .sy-head-nav { display: none; position: fixed; top: var(--sy-s-offset-top); left: 0; right: 0; bottom: 0;
+    width: 100%; box-sizing: border-box; overflow-y: auto; background: var(--ground);
+    border-top: 1px solid var(--hair); padding: var(--s-5) var(--s-4); z-index: 30; }
+  .sy-head-nav[aria-hidden=false] { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; }
+  .sy-head-links { margin: 0; order: 1; }
+  .sy-head-links ul { display: block; }
+  .sy-head-links .link { margin: 0; }
+  .sy-head-links a { display: flex; padding: 10px 0; font: 400 13px/1.4 var(--f-mono); }
+  .kerrax-drawer-tree { display: block; order: 2; margin-top: var(--s-5); font: var(--t-body); }
+  .kerrax-drawer-tree .caption { margin-top: var(--s-5) !important; }
+  .kerrax-drawer-tree a { padding: 7px 0; }
+  .sy-head-extra { order: 0; position: static; flex-direction: column; width: 100%; padding: 0 0 var(--s-4); }
+  .sy-head-extra form.searchbox { position: static; width: 100%; }
+  .searchbox input { box-sizing: border-box; }
+  .searchbox kbd { display: none; }
+  .searchbox input { min-width: 0; }
+  .kerrax-search, .kerrax-search > pagefind-modal-trigger { width: 100%; min-width: 0; }
+  .kerrax-search .pf-trigger-shortcut { display: none !important; }
+  .sy-main > .flex > div, .sy-breadcrumbs { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .sy-main > .flex > div { padding-top: var(--s-5); padding-bottom: var(--s-7); }
+  .yue h1 { font-size: 32px; }
+  .kerrax-foot .sy-foot-inner { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .kerrax-foot-row { flex-direction: column; }
+  .kerrax-foot-end { margin-left: 0; }
+}
+@media (min-width: 900px) {
+  .sy-head-nav { display: flex !important; position: static; border: 0; padding: 0; background: none; }
+  .sy-head-extra { margin-left: auto; padding: 0; }
+  .sy-head-extra form.searchbox { position: relative; top: auto; left: auto; right: auto; }
+}

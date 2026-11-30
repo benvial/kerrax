@@ -27,6 +27,18 @@ dev = [{ include-group = "lint" }, { include-group = "test" }]
 docs = ["matplotlib>=3.9", "pillow>=10"]
 lint = ["ruff>=0.14", "ty==0.0.85"]
 test = ["pytest>=8.3", "pytest-xdist>=3.6"]
+# Building the docs site (docs/conf.py). Python >= 3.13 only
+# ([tool.uv.dependency-groups] below): Sphinx 9.2 does not support 3.12.
+site = [
+  "myst-nb~=1.4",
+  "myst-parser~=5.1",
+  "pagefind[bin]==1.5.2",
+  "shibuya==2026.7.12",
+  "sphinx~=9.2.0",
+  "sphinx-autoapi~=3.8",
+  "sphinx-copybutton==0.5.2",
+  "sphinxext-opengraph",
+]
 
 [build-system]
 requires = ["uv_build>=0.10,<0.14"]
@@ -88,6 +100,9 @@ select = ["ALL"]
   "S603",  # subprocess-without-shell-equals-true
   "SLF001",  # private-member-access
 ]
+"docs/**/*.py" = [
+  "INP001",  # implicit-namespace-package (Sphinx configuration, not a package)
+]
 "examples/**/*.py" = [
   "INP001",  # implicit-namespace-package
   "T201",  # print: the examples report their results on stdout
@@ -113,3 +128,6 @@ environments = [
   "sys_platform == 'darwin' and platform_machine == 'arm64'",
   "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
+
+[tool.uv.dependency-groups]
+site = { requires-python = ">=3.13" }
