@@ -11,7 +11,7 @@
 {%- block extrahead %}
   {{ super() }}
   {% include "components/meta-opengraph.html" %}
-  <link rel="stylesheet" href="{{ pathto('_static/kerrax-home.css', 1) }}">
+  <link rel="stylesheet" href="{{ pathto('_static/kerrax-home.css', 1) }}?v={{ kerrax_home_css_version }}">
 {%- endblock %}
 
 {%- block document -%}

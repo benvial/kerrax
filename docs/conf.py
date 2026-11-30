@@ -7,6 +7,7 @@ the front page's images and hero numbers are committed files under
 """
 
 import ast
+import hashlib
 import html
 import json
 import os
@@ -313,4 +314,10 @@ html_context["kerrax_code_panel"] = _code_panel(
     DOCS.parent / "examples" / "soliton_comb.py"
 )
 html_context["kerrax_status"] = kerrax_status  # the footer
+# The home stylesheet is linked by the layout, not through html_css_files, so Sphinx
+# gives it no ?v= checksum; without one, browsers keep a stale copy after a deploy
+# (Pages serves it with a 4-hour max-age).
+html_context["kerrax_home_css_version"] = hashlib.sha256(
+    (DOCS / "_static" / "kerrax-home.css").read_bytes()
+).hexdigest()[:8]
 # --- end front page ---------------------------------------------------------------
