@@ -13,7 +13,8 @@ Two schemes are provided.
   the embedded third-order estimate of the pair ERK4(3)-IP: one extra
   nonlinear evaluation $k_5=h\hat N(\tilde A_{n+1})$ and the weights
   $\hat b=(\tfrac16,\tfrac13,\tfrac13,\tfrac1{15},\tfrac1{10})$ give
-  $e=\tilde A^{(4)}_{n+1}-\tilde A^{(3)}_{n+1}=(k_4-k_5)/10$.
+  $e=\tilde A^{(4)}_{n+1}-\tilde A^{(3)}_{n+1}=(k_4-k_5)/10$. With a drive
+  the estimate adds the quadrature error of the drive (see below).
 * The symmetric split step $e^{\hat Dh/2}\,\mathcal N_h\,e^{\hat Dh/2}$ whose
   nonlinear substep $\mathcal N_h$ is one classical RK4 step of
   $\partial_z\tilde A=\hat N(\tilde A)$. Its error estimate is step doubling:
@@ -27,6 +28,17 @@ $[a,b]$ is the scalar $e^{-i[\Phi(b)-\Phi(a)]}$ with $\Phi=\int_0^t\Delta\omega$
 in closed form; each step then takes its absolute start $t$ and uses two
 different half-step propagators. Without both, the operations are those of the
 autonomous scheme.
+
+The drive is blind to the embedded RK4IP estimate: $k_4$ and $k_5$ both sit at
+the end of the step, so a constant $F$ cancels from $k_4-k_5$, and a field
+whose $\hat N$ is negligible (a cold cavity, vacuum noise) would be stepped
+across the whole horizon. In the end frame the RK4IP stages integrate
+$\int_0^hU(h,s)F\,\mathrm ds$, with $U(h,s)$ the linear flow (scan phase
+included) from $t+s$ to $t+h$, by Simpson's rule $S_h$ on the nodes
+$0,h/2,h$. The RK4IP estimate therefore adds $e_F=h(S_h-B_h)F$, with $B_h$
+Boole's rule on the quarter nodes: $S_h-B_h$ is the Simpson error to
+$O(h^7)$, two more exponentials and two more scan phases per step, no extra
+evaluation of $\hat N$. The solution itself is unchanged.
 """
 
 from collections.abc import Callable
@@ -145,6 +157,33 @@ def _half_propagators(medium: Medium, h: Array, t: Array | None) -> tuple[Array,
     return first, second
 
 
+def _flow(medium: Medium, h: Array, t: Array | None, start: float) -> Array:
+    r"""$U(h,s)$, the linear flow from $t+s$ to $t+h$ with $s=\texttt{start}\,h$."""
+    length = (1.0 - start) * h
+    # a scan without t has already been refused by the half-step propagators
+    if medium.scan is None or t is None:
+        return jnp.exp(medium.linear * length)
+    phase = scan_phase(medium.scan, t + h) - scan_phase(medium.scan, t + start * h)
+    return jnp.exp(medium.linear * length - 1j * phase)
+
+
+def _drive_error(  # noqa: PLR0917 (the step's own quantities)
+    medium: Medium, drive: Array, h: Array, t: Array | None, half: Array, half2: Array
+) -> Array:
+    r"""$e_F=h(S_h-B_h)F$: Simpson minus Boole on $\int_0^hU(h,s)F\,\mathrm ds$.
+
+    The RK4IP stages give the drive the Simpson weights
+    $(U(h,0)+4U(h,h/2)+1)/6$ (with $U(h,0)$ the product of the two half-step
+    propagators), Boole's rule the weights $(7,32,12,32,7)/90$ on the quarter
+    nodes.
+    """
+    full, mid = half2 * half, half2
+    quarter, three_quarters = _flow(medium, h, t, 0.25), _flow(medium, h, t, 0.75)
+    simpson = (full + 4 * mid + 1) / 6
+    boole = (7 * full + 32 * quarter + 12 * mid + 32 * three_quarters + 7) / 90
+    return h * (simpson - boole) * drive
+
+
 def rk4ip_step_fsal(
     spectrum: Array,
     h: Array,
@@ -164,7 +203,8 @@ def rk4ip_step_fsal(
 
     Returns:
         $(\tilde A_{n+1},e,\hat N(\tilde A_{n+1}))$ with $e=\sum_i(b_i-\hat
-        b_i)k_i=(k_4-k_5)/10$ and $k_5=h\hat N(\tilde A_{n+1})$.
+        b_i)k_i=(k_4-k_5)/10$ and $k_5=h\hat N(\tilde A_{n+1})$, plus the
+        drive quadrature error $e_F$ when the medium has a drive.
     """
     nl = nonlinear(medium)
     half, half2 = _half_propagators(medium, h, t)
@@ -175,7 +215,10 @@ def rk4ip_step_fsal(
     k4 = h * nl(half2 * (ai + k3))
     new = half2 * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
     n_new = nl(new)
-    return new, _ERROR_K4 * k4 + _ERROR_K5 * (h * n_new), n_new
+    error = _ERROR_K4 * k4 + _ERROR_K5 * (h * n_new)
+    if medium.drive is not None:
+        error = error + _drive_error(medium, medium.drive, h, t, half, half2)
+    return new, error, n_new
 
 
 def rk4ip_step(
@@ -191,7 +234,7 @@ def rk4ip_step(
     ``t`` is the absolute start of the step, needed only with a detuning scan.
 
     Returns $\tilde A_{n+1}$, or $(\tilde A_{n+1},e)$ with
-    $e=(k_4-k_5)/10$ when ``with_error``.
+    $e=(k_4-k_5)/10$ (plus $e_F$ with a drive) when ``with_error``.
     """
     if with_error:
         new, e, _ = rk4ip_step_fsal(spectrum, h, medium, t=t)
