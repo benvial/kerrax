@@ -24,6 +24,9 @@
   background: transparent; color: var(--on-night); border-color: var(--night-rule); }
 .kerrax-home .sy-head-actions button.theme-switch:hover, .kerrax-home .sy-head-actions button.kerrax-menu:hover {
   color: #fff; border-color: var(--on-night); }
+/* the base Menu rule forces ink with !important; over the night hero it must stay light */
+.kerrax-home .sy-head-actions button.kerrax-menu { color: var(--on-night) !important; }
+.kerrax-home .sy-head-actions button.kerrax-menu:hover { color: #fff !important; }
 @media (min-width: 900px) {
   .kerrax-home .sy-head-links a { color: var(--on-night-2); }
   .kerrax-home .sy-head-links a:hover { color: var(--laser-lit); }
