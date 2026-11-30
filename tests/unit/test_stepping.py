@@ -1,5 +1,6 @@
 """The shared stepping core: additive drive, exact scan phase, axis-aware messages."""
 
+import functools
 import itertools
 
 import jax
@@ -117,8 +118,9 @@ def _scalar_medium(scan_t=SCAN_T, scan_w=SCAN_W):
     )
 
 
+@functools.cache
 def _exact_scalar(scan_t, scan_w):
-    """$\\dot u=-i\\Delta\\omega(t)u+p$ by DOP853 between the knots."""
+    """$\\dot u=-i\\Delta\\omega(t)u+p$ by DOP853 between the knots (tuples)."""
     u = np.array([U0.real, U0.imag])
     edges = [0.0, *[k for k in np.unique(scan_t) if 0 < k < T_END], T_END]
     for a, b in itertools.pairwise(edges):
@@ -134,18 +136,18 @@ def _exact_scalar(scan_t, scan_w):
     return u[0] + 1j * u[1]
 
 
+@functools.partial(jax.jit, static_argnums=0)
 def _fixed_steps(step, medium, n):
+    # n is traced: one compile per stepper serves every step count and scan
     h = T_END / n
     s = jnp.asarray([U0], dtype=jnp.complex128)
-    for k in range(n):
-        s = step(s, h, medium, t=k * h)
-    return complex(s[0])
+    return jax.lax.fori_loop(0, n, lambda k, s: step(s, h, medium, t=k * h), s)[0]
 
 
 def _order(step, scan_t, scan_w, ns):
     medium = _scalar_medium(scan_t, scan_w)
-    ref = _exact_scalar(scan_t, scan_w)
-    errs = [abs(_fixed_steps(step, medium, n) - ref) for n in ns]
+    ref = _exact_scalar(tuple(scan_t), tuple(scan_w))
+    errs = [abs(complex(_fixed_steps(step, medium, n)) - ref) for n in ns]
     slope = np.polyfit(np.log(1.0 / np.asarray(ns)), np.log(errs), 1)[0]
     return slope, errs
 
@@ -263,7 +265,7 @@ def test_replay_carries_the_time_across_segments():
     # R: the same 12 steps of the same length; start times differ by cumulative
     # sums of equal pieces, a few eps of 3 in t, times |Phi'|=4 over a step.
     assert abs(complex(three[-1, 0]) - complex(one[0, 0])) < 1e-13
-    ref = _exact_scalar(SCAN_T, SCAN_W)
+    ref = _exact_scalar(tuple(SCAN_T), tuple(SCAN_W))
     # R: RK4IP is fourth order; its measured error for 12 steps is 7.5e-4, x3.
     assert abs(complex(one[0, 0]) - ref) < 2.3e-3
 
@@ -273,12 +275,13 @@ def test_replay_gradient_of_the_scan_matches_finite_differences():
     fr = _fractions(2, 8, 6)
     dz = jnp.asarray([1.2, 1.8])
 
+    @jax.jit
     def loss(w):
         m = _scalar_medium(scan_w=w)
         return jnp.abs(replay(s0, dz, fr, m, "rk4ip")[-1, 0]) ** 2
 
     w0 = jnp.asarray(SCAN_W)
-    g = jax.grad(loss)(w0)
+    g = jax.jit(jax.grad(loss))(w0)
     # R: central differences with step d: round-off eps/d, truncation d^2 f'''/6;
     # d = 1e-5 gives about 1e-11 each on an O(1) loss, so 1e-7 has margin x1e3.
     d = 1e-5
