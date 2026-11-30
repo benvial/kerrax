@@ -185,9 +185,10 @@ def evolve(
     count. Resolve a scan trace by passing dense ``t``; each snapshot clips at
     most one step.
 
-    A cold cavity ($\gamma=0$) has no step control: the embedded error estimate
-    vanishes for a constant drive and the planner takes one step to the end of
-    the segment. Pass a ``schedule`` (uniform steps) for such a run.
+    The error control sees the pump as well as the Kerr term, so a cold cavity
+    ($\gamma=0$) or a weak field far below threshold is stepped to the
+    tolerance too. There the global error goes as $\mathrm{rtol}^{4/5}$, about
+    $0.15\,\mathrm{rtol}^{4/5}$ over ten lifetimes.
 
     **Gradients.** Differentiation replays the frozen schedule and is exact for
     the discrete trajectory. Through chaotic dynamics it grows as

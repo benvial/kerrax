@@ -82,11 +82,10 @@ def cold():
 
 def test_l06_cold_cavity_transmission(cold):
     r, grid = cold
-    # with gamma = 0 the embedded error estimate (k4 - k5)/10 vanishes for a
-    # constant drive, so the adaptive planner would take one step: the cold
-    # cavity runs on a fixed schedule, 25 steps per photon lifetime.
-    lifetimes, per_lifetime = 10, 25
-    k = lifetimes * per_lifetime
+    # the adaptive planner with default options: the drive quadrature error
+    # enters the step control, so a cold cavity is resolved too
+    lifetimes = 10
+    rtol = kx.SolverOptions().rtol
 
     @jax.jit  # one compile for the three detunings
     def run(pump):
@@ -96,28 +95,66 @@ def test_l06_cold_cavity_transmission(cold):
             grid,
             pump=pump,
             t=jnp.asarray([lifetimes * LIFETIME]),
-            options=kx.SolverOptions(max_steps=k),
-            schedule=uniform_schedule(k, k),
         )
 
     for zeta0 in (-2.0, 0.0, 3.0):
         pump = pump_of(r, grid, zeta0, 1.0).replace(power=1e-3)
         res = run(pump)
         assert bool(res.success)
+        # the controller resolves the ring-up: tens of steps, not one
+        assert int(res.n_steps) >= 10
         # exact ring-up of the driven linear mode, E = E_ss (1 - e^{-lam tau})
-        # with lam = alpha_tot + i delta_0 per round trip, so that the stepping
-        # error is measured without a transient
+        # with lam = alpha_tot + i delta_0 per round trip
         lam = A_TOT + 1j * T_R * float(pump.detuning)
         tau = lifetimes * LIFETIME / T_R
-        expected = abs(1 - THETA / lam * (1 - np.exp(-lam * tau))) ** 2
-        # law x measured x 3: the global error of the fourth-order scheme is
-        # C (|lam| h)^4 with |lam| h = sqrt(1 + zeta0^2) / (2 x 25) in these
-        # units (h = 1/25 of a lifetime; alpha_tot per round trip is kappa/2).
-        # C is 2.7e-4 at zeta0 = -2, the largest of -2, 0, 3 (2.0e-4 and 4.6e-6
-        # for the others); the error falls 16x per halving of h, measured at
-        # 25, 50 and 100 steps per lifetime.
-        x = math.sqrt(1 + zeta0**2) / (2 * per_lifetime)
-        assert abs(float(res.transmission[-1]) - expected) <= 3 * 2.7e-4 * x**4
+        ring_up = 1 - np.exp(-lam * tau)
+        expected = abs(1 - THETA / lam * ring_up) ** 2
+        field = np.sqrt(THETA * float(pump.power)) / lam * ring_up
+        mode0 = complex(jnp.fft.ifft(res.field[-1])[0])
+        # law x measured x 3: the drive alone sets the local error, which scales
+        # as h^5, so a step at the tolerance has h ~ rtol^(1/5) and the global
+        # error goes as rtol^(4/5). Measured at rtol 1e-5 to 1e-8 (largest
+        # over zeta0 = -2, 0, 3): field 0.152 rtol^(4/5), transmission
+        # 0.116 rtol^(4/5).
+        assert abs(mode0 - field) <= 3 * 0.152 * rtol**0.8 * abs(field)
+        assert abs(float(res.transmission[-1]) - expected) <= 3 * 0.116 * rtol**0.8
+
+
+@pytest.mark.parametrize("f2", [1e-8, 0.5])
+@pytest.mark.parametrize("start", ["zeros", "vacuum"])
+def test_a_weak_field_is_stepped_to_the_tolerance(f2, start):
+    # far below threshold the field is drive-dominated: the step control must
+    # see the drive whatever gamma does (f2 = 1e-8 is nearly linear, 0.5 is a
+    # flat state below the bistability with a weak Kerr shift)
+    r = ring(0.2)
+    grid = r.grid(16)
+    pump = pump_of(r, grid, 2.0, f2)
+    field = (
+        jnp.zeros(16, complex)
+        if start == "zeros"
+        else kx.vacuum_noise(r, grid, key=jax.random.PRNGKey(0))
+    )
+    t = jnp.asarray([10 * LIFETIME])
+    rtol = kx.SolverOptions().rtol
+    res = kx.evolve(field, r, grid, pump=pump, t=t)
+    assert bool(res.success)
+    # 200 steps per lifetime: the reference is converged (1000 and 400 per
+    # lifetime agree to round-off), its own error is far below the tolerance
+    k = 2000
+    ref = kx.evolve(
+        field,
+        r,
+        grid,
+        pump=pump,
+        t=t,
+        options=kx.SolverOptions(max_steps=k),
+        schedule=uniform_schedule(k, k),
+    )
+    # law x measured x 3: drive-dominated runs follow 0.156 rtol^(4/5) (local
+    # error h^5, see L6), Kerr-dominated ones 1.09 rtol (the embedded estimate,
+    # local error h^4); both measured at rtol 1e-6 and 1e-8, zeros and vacuum
+    law = max(0.156 * rtol**0.8, 1.09 * rtol)
+    assert field_relative(res.field[-1], ref.field[-1]) <= 3 * law
 
 
 @pytest.fixture(scope="module")
