@@ -83,6 +83,27 @@ class Medium(NamedTuple):
     scan: ScanKnots | None = None  # detuning knots, integrated exactly
 
 
+def _scan_pieces(knots: ScanKnots) -> tuple[Array, Array, Array, Array, Array]:
+    """The pieces of the scan: ``dt``, then per piece start, phase, rate and curvature.
+
+    Piece 0 is the stretch before the first knot, piece $k+1$ starts at knot $k$;
+    the last knot has no slope of its own. Where two knots share a time the slope
+    is zero, so a jump keeps the phase continuous.
+    """
+    kt, kw = knots.t, knots.omega
+    dt = jnp.diff(kt)
+    cumulative = kt[0] * kw[0] + jnp.concatenate(
+        [jnp.zeros(1, dtype=kt.dtype), jnp.cumsum(0.5 * (kw[:-1] + kw[1:]) * dt)]
+    )
+    slope = jnp.where(dt > 0, jnp.diff(kw) / jnp.where(dt > 0, dt, 1.0), 0.0)
+    zero = jnp.zeros(1, dtype=kt.dtype)
+    start = jnp.concatenate([kt[:1], kt])
+    value = jnp.concatenate([cumulative[:1], cumulative])
+    rate = jnp.concatenate([kw[:1], kw])
+    curve = jnp.concatenate([zero, slope, zero])
+    return dt, start, value, rate, curve
+
+
 def scan_phase(knots: ScanKnots, t: Array) -> Array:
     r"""$\Phi(t)=\int_0^t\Delta\omega\,\mathrm dt'$ for a piecewise-linear detuning.
 
@@ -96,24 +117,23 @@ def scan_phase(knots: ScanKnots, t: Array) -> Array:
         knots: The detuning knots.
         t: Time, a 0-d array.
     """
-    kt, kw = knots.t, knots.omega
-    dt = jnp.diff(kt)
-    cumulative = kt[0] * kw[0] + jnp.concatenate(
-        [jnp.zeros(1, dtype=kt.dtype), jnp.cumsum(0.5 * (kw[:-1] + kw[1:]) * dt)]
-    )
-    slope = jnp.where(dt > 0, jnp.diff(kw) / jnp.where(dt > 0, dt, 1.0), 0.0)
-    # piece 0 is the stretch before the first knot, piece k+1 starts at knot k;
-    # the last knot has no slope of its own
-    zero = jnp.zeros(1, dtype=kt.dtype)
-    start = jnp.concatenate([kt[:1], kt])
-    value = jnp.concatenate([cumulative[:1], cumulative])
-    rate = jnp.concatenate([kw[:1], kw])
-    curve = jnp.concatenate([zero, slope, zero])
-    i = jnp.searchsorted(kt, t, side="right")
+    dt, start, value, rate, curve = _scan_pieces(knots)
+    i = jnp.searchsorted(knots.t, t, side="right")
     tau = t - start[i]
     phase = value[i] + tau * (rate[i] + 0.5 * curve[i] * tau)
     # a decreasing pair of knots is not a scan: poison the whole phase
     return phase + jnp.where(jnp.any(dt < 0), jnp.nan, 0.0)
+
+
+def scan_detuning(knots: ScanKnots, t: Array) -> Array:
+    r"""$\Delta\omega(t)=\mathrm d\Phi/\mathrm dt$ from the right, for any ``t``.
+
+    At a repeated knot time (a jump) this is the value after the jump, the
+    derivative of :func:`scan_phase` from the right.
+    """
+    _, start, _, rate, curve = _scan_pieces(knots)
+    i = jnp.searchsorted(knots.t, t, side="right")
+    return rate[i] + curve[i] * (t - start[i])
 
 
 def nonlinear(medium: Medium) -> Callable[[Array], Array]:

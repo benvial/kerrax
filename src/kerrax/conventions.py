@@ -200,8 +200,9 @@ $$
   $D_2=-D_1^2\beta_2/\beta_1$.
 - The pump field $E_\mathrm{in}=\sqrt P$ is real and positive, which fixes the
   absolute phase; the through port is $E_\mathrm{out}=E_\mathrm{in}-\sqrt\theta E$.
-- The drift $v$ is the extra delay per round trip as a fraction of $T_w$, positive
-  when slower, and the line spacing is $f_\mathrm{rep}=(1-v)/T_w$.
+- The drift $v$ is the extra delay per round trip as a fraction of $t_R$, positive
+  when slower, and the line spacing is $f_\mathrm{rep}=(1-v)/T_w$, first order in
+  $v$.
 - Codes in $e^{+i\omega t}$: §10 applies to $E$. Herr's $e^{+i\mu\phi}$ azimuth
   is $\phi=-D_1\tau$.
 

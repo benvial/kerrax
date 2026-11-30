@@ -130,12 +130,13 @@ class Resonator:
             f"length={quantity(self.length, 1e6, 'µm')}",
             f"coupling={number(self.coupling)}",
         ]
+        fc = self.waveguide.carrier_frequency
         if self.group_index is not None:
             parts.append(f"group_index={number(self.group_index)}")
-            if _is_concrete(self):
-                tr = float(self.length) * float(self.group_index) / C
-                parts.append(f"round_trip_time={tr * 1e12:.6g} ps")
-                parts.append(f"free_spectral_range={1e-9 / tr:.6g} GHz")
+        if _is_concrete(self) and (self.group_index is not None or fc is not None):
+            tr = float(_round_trip_time(self, 2 * math.pi * (fc or 0.0)))
+            parts.append(f"round_trip_time={tr * 1e12:.6g} ps")
+            parts.append(f"free_spectral_range={1e-9 / tr:.6g} GHz")
         return "Resonator(" + ", ".join(parts) + ")"
 
     def grid(self, n_modes: int, *, carrier_frequency: float | None = None) -> Grid:

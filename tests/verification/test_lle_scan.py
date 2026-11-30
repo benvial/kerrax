@@ -147,15 +147,19 @@ def test_lv02_soliton_dies_at_the_existence_limit(to_eighteen):
         power = np.abs(np.asarray(result.field)) ** 2
         ratio = power.max(axis=1) / power.mean(axis=1)
         alive = np.where((ratio > 8.0) & (zeta > 5.0))[0]
+        if alive.size == 0:  # no soliton ever: the key is not good
+            continue
         last = alive[-1]
         counts = np.array([count_solitons(f) for f in result.field])
         plateau = counts[(zeta >= 8.0) & (np.arange(len(zeta)) <= last)]
         transmission = np.asarray(result.transmission)
-        step = transmission[last + 4] - transmission[last]  # 0.2 later in zeta_0
+        later = min(last + 4, len(transmission) - 1)  # 0.2 later in zeta_0, clipped
+        step = transmission[later] - transmission[last]
         lag = zeta[last] - limit
         if (
             0.0 <= lag <= 3 * 0.25
             and np.all(np.diff(plateau) <= 0)
+            and plateau.size > 0
             and plateau[-1] >= 1
             and step > 0.18 / 3
         ):

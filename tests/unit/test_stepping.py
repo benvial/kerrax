@@ -67,8 +67,9 @@ def test_scan_phase_matches_fine_quadrature_with_a_repeated_knot():
     ts = np.array([0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0])
     got = np.asarray(jax.vmap(lambda t: scan_phase(knots, t))(jnp.asarray(ts)))
     ref = np.array([_reference_phase(t, KNOT_T, KNOT_W) for t in ts])
-    # R: a few cumulative sums and one quadratic, about 10 eps; the ticket's 1e-13.
-    np.testing.assert_allclose(got, ref, rtol=1e-13, atol=0)
+    # R: a few cumulative sums and one quadratic; measured 2.8e-16 relative
+    # (1.25 eps) against the quadrature, bound 3 x measured.
+    np.testing.assert_allclose(got, ref, rtol=3 * 2.8e-16, atol=0)
     assert float(scan_phase(knots, jnp.asarray(0.0))) == 0.0
 
 
@@ -226,7 +227,10 @@ def test_the_drive_is_added_to_the_nonlinear_map():
     drive = jnp.zeros(16, dtype=jnp.complex128).at[0].set(0.7 - 0.2j)
     base = nonlinear(medium)(s)
     driven = nonlinear(medium._replace(drive=drive))(s)
-    np.testing.assert_array_equal(driven, base + drive)
+    # R: the sum is formed in a different operation order than the map's own;
+    # measured difference 0, bound the floor of three eps of the result's size.
+    scale = float(np.max(np.abs(driven)))
+    np.testing.assert_allclose(driven, base + drive, rtol=0, atol=3 * EPS * scale)
 
 
 def test_a_constant_drive_on_a_decaying_mode_reaches_the_steady_state():

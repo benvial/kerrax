@@ -65,6 +65,14 @@ _RESTART = 40
 _RESTARTS = 20
 _FORCING = 1e-3
 _DERIVATIVE_TOL = 1e-14
+# A derivative solve whose achieved relative residual exceeds this is NaN. GMRES
+# reaches 5.5e-16 to 3.2e-15 (tangent) and 2.7e-16 to 2.6e-14 (adjoint) on a
+# Kerr ring and Raman rings (N = 32-128, zeta_0 = 4 and 7), so 1e-10 is more than
+# three decades above what a converged solve achieves; a solve at 1e-10 still
+# gives gradients good to about cond(J) x 1e-10 (cond(J) is 6e1-1e3 on these
+# rings), far inside what a stalled solve (residuals of order 1e-3 and more)
+# would give.
+_DERIVATIVE_RESIDUAL = 1e-10
 
 _BUDGET, _NON_FINITE, _STALL = 1, 2, 3
 _RUNNING = -1
@@ -295,6 +303,18 @@ def _preconditioner(ops: _Ops, tmpl: _Template, x: Array):
     return apply
 
 
+def _solve_residual(matvec, rhs, dx):
+    r"""The relative residual $\|J\,dx-b\|/\|b\|$ of a linear solve (0 for $b=0$)."""
+    norm = jnp.linalg.norm(rhs)
+    r = jnp.linalg.norm(matvec(dx) - rhs)
+    return jnp.where(norm > 0, r / jnp.where(norm > 0, norm, 1.0), 0.0)
+
+
+def _converged_mask(res):
+    """1 where a derivative solve met its bound, NaN where it did not (or is NaN)."""
+    return jnp.where(res <= _DERIVATIVE_RESIDUAL, 1.0, jnp.nan)
+
+
 def _linear_solver(ops, tmpl, flat, x, linear):
     r"""The matvec of $J$ at ``x`` and ``solve(rhs, tol)`` for $J\delta=b$."""
 
@@ -354,7 +374,7 @@ def _newton(ops, tmpl, flat, x0, *, options, linear):
 
         def ls_cond(c):
             t, fn = c
-            return armijo_fails(t, fn) & (t > _MIN_STEP)
+            return armijo_fails(t, fn) & (t / 2 >= _MIN_STEP)
 
         def ls_body(c):
             t = c[0] / 2
@@ -425,15 +445,18 @@ def _root_jvp(grid, options, linear, primals, tangents):
     if linear == "dense":
         jac = jax.jacfwd(lambda y: _residual(ops, tmpl, flat, y))(x)
 
-        def solve_t(_, b):
+        def solve_t_checked(_, b):
             return jnp.linalg.solve(jac.T, b)
+
+        def solve_checked(_, b):
+            return solve(b, _DERIVATIVE_TOL)
 
     else:
         precond = _preconditioner(ops, tmpl, x)
         matvec_t = jax.linear_transpose(matvec, x)
         precond_t = jax.linear_transpose(precond, x)
 
-        def solve_t(_, b):
+        def solve_t(b):
             return gmres(
                 lambda d: matvec_t(d)[0],
                 b,
@@ -445,11 +468,20 @@ def _root_jvp(grid, options, linear, primals, tangents):
                 solve_method="batched",
             )[0]
 
+        # GMRES drops its convergence flag: the achieved relative residual is
+        # recomputed and a solve above the bound is NaN, like a failed state
+        def solve_checked(_, b):
+            dx = solve(b, _DERIVATIVE_TOL)
+            return dx * _converged_mask(_solve_residual(matvec, b, dx))
+
+        def solve_t_checked(_, b):
+            dx = solve_t(b)
+            return dx * _converged_mask(
+                _solve_residual(lambda d: matvec_t(d)[0], b, dx)
+            )
+
     dx = jax.lax.custom_linear_solve(
-        matvec,
-        rhs,
-        solve=lambda _, b: solve(b, _DERIVATIVE_TOL),
-        transpose_solve=solve_t,
+        matvec, rhs, solve=solve_checked, transpose_solve=solve_t_checked
     )
     dx = dx * mask
     return (x, aux), (dx, jnp.zeros_like(aux))
@@ -470,9 +502,9 @@ class SteadyState(LineObservables):
         success: Whether the Newton iteration converged.
         residual: The final steady-state residual (dimensionless).
         iterations: Newton iterations used.
-        drift: $v$, the extra delay per round trip as a fraction of the time
-            window, $v=-wT_w/(2\pi t_R)$; positive is slower. Zero for a flat
-            state.
+        drift: $v$, the extra delay per round trip as a fraction of the
+            round-trip time $t_R$, $v=-wT_w/(2\pi t_R)$; positive is slower.
+            Zero for a flat state.
 
     A state that failed holds the last finite iterate: its ``drift`` and
     ``repetition_rate`` are finite after a failed budget or line search, and
@@ -491,7 +523,12 @@ class SteadyState(LineObservables):
 
     @property
     def repetition_rate(self) -> Array:
-        r"""The line spacing $f_\mathrm{rep}=(1-v)/T_w$ of the comb in Hz."""
+        r"""The line spacing $f_\mathrm{rep}=(1-v)/T_w$ of the comb in Hz.
+
+        The delay $v\,t_R$ per round trip changes the spacing $1/t_R$ to
+        $1/(t_R(1+v))$, which is $(1-v)/t_R$ to first order in $v$; the window
+        $T_w$ stands for $t_R$.
+        """
         return (1.0 - self.drift) / self.grid.time_window
 
 
@@ -553,7 +590,10 @@ def steady_state(
     the pinning position; derivatives of translation-invariant observables
     (mode powers, comb power, transmission, drift) do not. The tangent of a
     failed solve is NaN. Continuation in a parameter is a loop passing each
-    result as the next guess.
+    result as the next guess. Each GMRES solve of the derivative runs at most
+    40 x 20 Krylov steps (restart length 40, 20 restarts) to a relative
+    residual of $10^{-14}$; a solve that ends above $10^{-10}$ gives a NaN
+    derivative, as for a failed state, rather than a silently wrong one.
 
     Args:
         guess: A field $E$ of shape ``(N,)`` in $\sqrt{\mathrm W}$ (it starts at
@@ -571,8 +611,9 @@ def steady_state(
         ValueError: a field of the wrong shape, a grid window that differs from
             the round-trip time by $1/N$ or more, a table dispersion that does
             not cover the grid, or a :class:`~kerrax.DetuningScan` pump.
-        SteadyStateError: the iteration failed and ``options.throw`` is true
-            (raised from a callback under ``jit`` and ``vmap``).
+        SteadyStateError: the iteration failed and ``options.throw`` is true.
+            Under ``jit``, ``grad`` or ``vmap`` it is raised from a callback and
+            JAX re-raises it as a ``JaxRuntimeError`` carrying the message.
     """
     return _steady_state(
         guess, resonator, grid, pump=pump, options=options, linear="gmres"
