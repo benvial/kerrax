@@ -1,5 +1,5 @@
 name: Verification
-# Convergence, supercontinuum and gradient tests (about ten minutes): too slow
+# Convergence, supercontinuum and gradient tests (a few minutes): too slow
 # for every pull request, so weekly and on demand.
 on:
   schedule:
