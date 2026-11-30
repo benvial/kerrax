@@ -331,8 +331,8 @@ def _edge_fractions(k, used):
     return jnp.asarray(f)
 
 
-def _edge_runs(k, patterns, method="rk4ip"):
-    """Forward and gradient per pattern; fractions traced, one jit per call."""
+def _edge_value_and_grad(method="rk4ip"):
+    """Parameters and ``value_and_grad`` of the edge-shape loss (fractions are data)."""
     params = {
         "s0": jnp.asarray([U0], dtype=jnp.complex128),
         "dz": jnp.asarray([1.2, 0.0, 1.8]),
@@ -345,14 +345,23 @@ def _edge_runs(k, patterns, method="rk4ip"):
         out = replay(p["s0"], p["dz"], fr, m, method)
         return jnp.sum(jnp.abs(out) ** 2), out
 
-    fn = jax.jit(jax.value_and_grad(loss, has_aux=True))
+    return params, jax.value_and_grad(loss, has_aux=True)
+
+
+def _flat_gradient(g):
+    return np.concatenate(
+        [np.atleast_1d(np.asarray(x)).ravel() for x in jax.tree_util.tree_leaves(g)]
+    )
+
+
+def _edge_runs(k, patterns, method="rk4ip"):
+    """Forward and gradient per pattern; fractions traced, one jit per call."""
+    params, vg = _edge_value_and_grad(method)
+    fn = jax.jit(vg)
     res = {}
     for name, used in patterns.items():
         (_, out), g = fn(params, _edge_fractions(k, used))
-        flat = np.concatenate(
-            [np.atleast_1d(np.asarray(x)).ravel() for x in jax.tree_util.tree_leaves(g)]
-        )
-        res[name] = (np.asarray(out), flat)
+        res[name] = (np.asarray(out), _flat_gradient(g))
     return res
 
 
@@ -403,6 +412,57 @@ def test_single_slot_blocks_equal_two_direct_steps():
     # R: program structure differs (scan and cond against straight code), measured
     # 27.5 eps normwise, x3 = 1.8e-14.
     assert np.linalg.norm(ga - gb) <= 1.8e-14 * np.linalg.norm(gb)
+
+
+MEMORY_N = 256  # grid points of the memory-law fibre
+MEMORY_K = (256, 4096)
+
+
+def _gradient_temp_bytes(k, n_points=MEMORY_N):
+    """Temp bytes of the compiled gradient on ``k`` slots (compile only), or None."""
+    t0 = 100e-15
+    grid = kx.Grid(n_points, 40 * t0, 1550e-9)
+    envelope = kx.sech_pulse(grid, peak_power=10.0, t0=t0)
+    options = kx.SolverOptions(method="rk4ip", max_steps=k)
+
+    def loss(gamma, fractions):
+        guide = kx.Waveguide(
+            dispersion=jnp.asarray([-2e-26]), gamma=gamma, shock_time=0.0
+        )
+        schedule = kx.StepSchedule(
+            fractions=fractions,
+            accepted=jnp.asarray([k]),
+            rejected=jnp.asarray([0]),
+            method="rk4ip",
+        )
+        res = kx.propagate(
+            envelope, guide, grid, z=0.01, options=options, schedule=schedule
+        )
+        return jnp.sum(jnp.abs(res.envelope[-1]) ** 2)
+
+    spec = jax.ShapeDtypeStruct((1, k), jnp.float64)
+    stats = jax.jit(jax.grad(loss)).lower(0.1, spec).compile().memory_analysis()
+    return None if stats is None else stats.temp_size_in_bytes
+
+
+def test_gradient_memory_grows_with_the_square_root_of_the_step_budget(monkeypatch):
+    levels = [_replay._block_shape(k) for k in MEMORY_K]
+    # the stored fields per segment are n_b + B: 32 at K = 256, 128 at K = 4096
+    delta_fields = sum(n_b + b for n_b, b in levels[1:]) - sum(
+        n_b + b for n_b, b in levels[:-1]
+    )
+    temp = [_gradient_temp_bytes(k) for k in MEMORY_K]
+    if None in temp:
+        pytest.skip("this backend reports no compiled memory statistics")
+    # R: the temp is (n_b + B) c1 + c0 fields of 16 N bytes; c0 cancels in the
+    # increment, c1 measured 1.00 (jax 0.12.1) and 1.83 (jax 0.8.3), so 3 x 1.83.
+    bound = 3 * 1.83 * delta_fields * 16 * MEMORY_N
+    assert temp[1] - temp[0] <= bound
+    # negative control: one block of K slots stores K fields; measured 3851 (jax
+    # 0.12.1) to 9641 (jax 0.8.3) fields against a bound of 528
+    monkeypatch.setattr(_replay, "_block_shape", lambda k: (1, k))
+    single = [_gradient_temp_bytes(k) for k in MEMORY_K]
+    assert single[1] - single[0] > bound
 
 
 def test_block_shape_invariants_for_every_budget():

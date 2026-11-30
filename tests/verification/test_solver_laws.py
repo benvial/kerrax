@@ -120,3 +120,46 @@ def test_order_ladder_every_successive_pair(method, counts, lo, hi):
     errors = np.array([rel(fixed_runner(method, int(n))(z), exact) for n in counts])
     slopes = np.log2(errors[:-1] / errors[1:])
     assert np.all((slopes > lo) & (slopes < hi)), (slopes, errors)
+
+
+# -- memory of the gradient on the supercontinuum fibre --------------------------------
+
+
+def test_supercontinuum_gradient_memory_follows_the_square_root_law():
+    # the examples/supercontinuum.py fibre on its 2**14 grid, and its 20000-step budget
+    betas = [
+        -1.1830e-26, 8.1038e-41, -9.5205e-56, 2.0737e-70, -5.3943e-85,
+        1.3486e-99, -2.5495e-114, 3.0524e-129, -1.7140e-144,
+    ]  # fmt: skip
+    n_points, k = 2**14, 20000
+    grid = kx.Grid(n_points, 12.5e-12, 835e-9)
+    pulse = kx.sech_pulse(grid, peak_power=10e3, t0=28.4e-15)
+    options = kx.SolverOptions(max_steps=k)
+
+    def loss(gamma, fractions):
+        fibre = kx.Waveguide(
+            dispersion=jnp.asarray(betas),
+            gamma=gamma,
+            raman=kx.DampedOscillator(),
+        )
+        schedule = kx.StepSchedule(
+            fractions=fractions,
+            accepted=jnp.asarray([k]),
+            rejected=jnp.asarray([0]),
+            method="rk4ip",
+        )
+        res = kx.propagate(
+            pulse, fibre, grid, z=0.15, options=options, schedule=schedule
+        )
+        return jnp.sum(jnp.abs(res.envelope[-1]) ** 2)
+
+    spec = jax.ShapeDtypeStruct((1, k), jnp.float64)
+    stats = jax.jit(jax.grad(loss)).lower(0.11, spec).compile().memory_analysis()
+    if stats is None:
+        pytest.skip("this backend reports no compiled memory statistics")
+    fields = stats.temp_size_in_bytes / (16 * n_points)
+    # R: block replay stores about n_b + B = 283 fields per segment plus the working
+    # set of a step; measured 667 fields (167 MiB, jax 0.8.3) and 319 (80 MiB,
+    # jax 0.12.1), bound 3 x 667 = 2001 fields = 500 MiB. A flat replay stores a
+    # field per step: at least 20035 fields (5.0 GiB), 10 x over the bound.
+    assert fields <= 3 * 667, fields
