@@ -40,8 +40,9 @@ validation-figures:
     JAX_PLATFORMS=cpu uv run --group docs python tools/validation_figures.py
 
 # Re-execute the tutorials in place with the docs IPython profile (kerrax style, light/dark figure pairs): all of docs/tutorials/*.ipynb, or only those named (`just notebooks supercontinuum`).
+[positional-arguments]
 notebooks *names:
-    files=(); for name in {{ names }}; do files+=("docs/tutorials/$(basename "$name" .ipynb).ipynb"); done; \
+    files=(); for name in "$@"; do files+=("docs/tutorials/$(basename "$name" .ipynb).ipynb"); done; \
     if [ "${#files[@]}" -eq 0 ]; then files=(docs/tutorials/*.ipynb); fi; \
     IPYTHONDIR="{{ justfile_directory() }}/docs/_ipython" JAX_PLATFORMS=cpu \
     {{ docs_env }} jupyter nbconvert --to notebook --execute --inplace \
