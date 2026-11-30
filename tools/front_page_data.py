@@ -13,6 +13,7 @@ import json
 import math
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import jax
@@ -20,6 +21,8 @@ import jax.numpy as jnp
 import matplotlib as mpl
 import matplotlib.figure
 import numpy as np
+from _figures import DASH, shift, stage
+from _figures import THEMES as BASE_THEMES
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Arc, Circle, FancyArrowPatch
 from PIL import Image
@@ -47,35 +50,18 @@ SHOWN_ITERATES = (0, 5, 10, 20)
 # Hero image
 WATERFALL_SIZE = (1440, 560)  # width, height in px
 WATERFALL_MAX_BYTES = 250_000
-GAMMA = 0.55  # compresses the soliton peaks so the modulation-instability ripple shows
+DISPLAY_GAMMA = (
+    0.55  # compresses the soliton peaks so the modulation-instability ripple shows
+)
 NIGHT, LASER, LASER_LIT = "#0c0f0e", "#12a84a", "#2fc46a"
 
 # Cell figures, in pt = px at 72 dpi, so the SVG viewBox is 400 x 320
 CELL_W, CELL_H = 400, 320
 THEMES = {
-    "light": {
-        "style": "kerrax.mplstyle",
-        "ink": "#181a19",
-        "muted": "#646966",
-        "hair": "#cfd2cf",
-        "trace": "#0a6e48",
-        "ground": "#ebecea",
-    },
-    "dark": {
-        "style": "kerrax-dark.mplstyle",
-        "ink": "#e8ebe9",
-        "muted": "#949a96",
-        "hair": "#2c312e",
-        "trace": "#2fc46a",
-        "ground": "#151817",
-    },
+    "light": {**BASE_THEMES["light"], "ground": "#ebecea"},
+    "dark": {**BASE_THEMES["dark"], "ground": "#151817"},
 }
 MU_SHOWN = 60  # comb lines shown on each side of the pump
-
-
-def stage(name: str, start: float) -> None:
-    """Print the wall time of one stage."""
-    print(f"[{time.perf_counter() - start:7.1f} s] {name}", flush=True)
 
 
 def trace_colormap(theme: str) -> LinearSegmentedColormap:
@@ -125,7 +111,7 @@ def render_waterfall(power: np.ndarray, path: Path) -> int:
         "kerrax_hero", [(0.0, NIGHT), (0.55, LASER), (1.0, LASER_LIT)]
     )
     p = power / np.percentile(power, 99.9)
-    rgb = cmap(np.clip(p, 0.0, 1.0) ** GAMMA)[..., :3]  # (snap, N, 3)
+    rgb = cmap(np.clip(p, 0.0, 1.0) ** DISPLAY_GAMMA)[..., :3]  # (snap, N, 3)
     img = (rgb.transpose(1, 0, 2)[::-1] * 255).round().astype(np.uint8)  # y up
     image = Image.fromarray(img).resize(WATERFALL_SIZE, Image.Resampling.LANCZOS)
     size = 0
@@ -137,33 +123,23 @@ def render_waterfall(power: np.ndarray, path: Path) -> int:
     return size
 
 
-def new_cell(theme: str):
-    """A transparent 400 x 320 figure and axes in the theme's style."""
-    t = THEMES[theme]
-    ctx = mpl.rc_context(fname=str(STYLES / t["style"]))
-    ctx.__enter__()
-    fig = mpl.figure.Figure(figsize=(CELL_W / 72, CELL_H / 72))
-    ax = fig.add_axes((0.11, 0.13, 0.85, 0.80))
-    return fig, ax, ctx
+@contextmanager
+def cell_figure(name: str, theme: str):
+    """A transparent 400 x 320 axes in the theme's style, saved on leaving the block.
 
-
-def save_cell(fig, ctx, name: str, theme: str) -> None:
-    """Write a cell SVG without the date, so reruns give the same bytes."""
-    fig.savefig(
-        CELLS / f"{name}-{theme}.svg",
-        format="svg",
-        metadata={"Date": None, "Creator": "kerrax"},
-    )
-    ctx.__exit__(None, None, None)
-
-
-def shift(mu: np.ndarray, *arrays: np.ndarray):
-    """Sort the spectrum arrays from FFT order to increasing mode number."""
-    order = np.argsort(mu)
-    return (mu[order], *(a[order] for a in arrays))
-
-
-DASH = (0, (4, 3))
+    The style is active only inside the ``with`` block, so it cannot leak if a
+    drawer raises. The SVG is written to ``CELLS`` without the date, so reruns
+    give the same bytes.
+    """
+    with mpl.rc_context(fname=str(STYLES / THEMES[theme]["style"])):
+        fig = mpl.figure.Figure(figsize=(CELL_W / 72, CELL_H / 72))
+        ax = fig.add_axes((0.11, 0.13, 0.85, 0.80))
+        yield ax
+        fig.savefig(
+            CELLS / f"{name}-{theme}.svg",
+            format="svg",
+            metadata={"Date": None, "Creator": "kerrax"},
+        )
 
 
 def cell_comb_spectrum(ax, t, d):
@@ -298,9 +274,8 @@ CAPTIONS = {
 def draw_cells(theme: str, d: dict) -> None:
     """Draw the eight cells of one theme from the computed data ``d``."""
     for name, draw in CELL_DRAWERS.items():
-        fig, ax, ctx = new_cell(theme)
-        draw(ax, THEMES[theme], d)
-        save_cell(fig, ctx, name, theme)
+        with cell_figure(name, theme) as ax:
+            draw(ax, THEMES[theme], d)
 
 
 def soliton_data(grid, params, state) -> dict:
@@ -320,7 +295,7 @@ def soliton_data(grid, params, state) -> dict:
 
 
 def sensitivity_data(ring, grid, pump, state) -> dict:
-    """The derivative of every comb line power with respect to beta_2."""
+    r"""The derivative of every comb line power with respect to :math:`\beta_2`."""
 
     def line_power(b2):
         wg = ring.waveguide.replace(dispersion=ring.waveguide.dispersion.at[0].set(b2))
@@ -334,7 +309,7 @@ def sensitivity_data(ring, grid, pump, state) -> dict:
 
 
 def inverse_design_data(ring, grid, pump, state) -> dict:
-    """Adam ascent of the converted comb power over the coupling and beta_2.
+    r"""Adam ascent of the converted comb power over the coupling and :math:`\beta_2`.
 
     The two parameters are scales of the ring's coupling and dispersion; each
     iterate is a steady state warm-started from the previous one.

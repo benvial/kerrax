@@ -44,8 +44,8 @@ extensions = [
     "sphinx.ext.napoleon",
 ]
 
-# adr/ and agents/ hold maintainers' local notes that may sit in a working copy;
-# they are not part of the site.
+# Maintainers' local notes directories that may sit in a working copy; they are
+# not part of the site.
 exclude_patterns = [
     "_build",
     "**.ipynb_checkpoints",
@@ -201,10 +201,11 @@ intersphinx_mapping = {
 
 # --- Front page: layout/kerrax-home.html (index.md: `layout: kerrax-home`) --------
 # Static in the template: the headline, subline, readout strip, lead, row
-# labels and the button. From the build: the diagram captions and the hero
-# numbers (_static/front/front.json, written by the front-page data script,
-# absent in a fresh checkout) and the code panel (read from the soliton-comb
-# example).
+# labels and the button. From the build: the diagram captions
+# (_static/front/front.json, written by the front-page data script; the
+# cell names stand in when it is absent) and the code panel (read from the
+# soliton-comb example). The numbers front.json also holds are a record of the
+# run; the page does not print them.
 
 
 def _status(version: str) -> str:

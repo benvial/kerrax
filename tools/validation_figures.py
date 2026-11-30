@@ -28,6 +28,7 @@ import jax.numpy as jnp
 import matplotlib as mpl
 import matplotlib.figure
 import numpy as np
+from _figures import DASH, THEMES, shift, stage
 
 import kerrax as kx
 
@@ -37,29 +38,7 @@ STYLES = ROOT / "docs" / "_mpl"
 TESTS = ROOT / "tests" / "verification"
 sys.path.insert(0, str(ROOT / "docs" / "_ext"))
 
-THEMES = {
-    "light": {
-        "style": "kerrax.mplstyle",
-        "ink": "#181a19",
-        "muted": "#646966",
-        "hair": "#cfd2cf",
-        "trace": "#0a6e48",
-    },
-    "dark": {
-        "style": "kerrax-dark.mplstyle",
-        "ink": "#e8ebe9",
-        "muted": "#949a96",
-        "hair": "#2c312e",
-        "trace": "#2fc46a",
-    },
-}
 FIGSIZE = (5.6, 3.0)  # inches; the SVG is 403 x 216 pt, shown at 540 px
-DASH = (0, (4, 3))
-
-
-def stage(name: str, start: float) -> None:
-    """Print the wall time of one stage."""
-    print(f"[{time.perf_counter() - start:7.1f} s] {name}", flush=True)
 
 
 def load(name: str):
@@ -81,12 +60,6 @@ def check(name, reference, measured, tolerance, test, **extra) -> dict:
         "test": test,
         **extra,
     }
-
-
-def shift(mu: np.ndarray, *arrays: np.ndarray):
-    """Sort spectrum arrays from FFT order to increasing mode number."""
-    order = np.argsort(mu)
-    return (mu[order], *(a[order] for a in arrays))
 
 
 # --- figure plumbing ----------------------------------------------------------
@@ -607,7 +580,7 @@ def lle_namespace():
 
 
 def lle_fold(tn, lle, f2, zeta_start):
-    """LV3: natural continuation in zeta_0 up to the fold (test body)."""
+    r"""Natural continuation in :math:`\zeta_0` up to the fold (test body)."""
     ring, _, _ = lle.make_ring(beta2=-3000e-27)
     grid = ring.grid(64)
     step = 0.01
@@ -629,7 +602,7 @@ def lle_fold(tn, lle, f2, zeta_start):
 
 
 def lle_mean_power(tn, lle):
-    """LV4: the mean power against its large-detuning law (test body)."""
+    """The mean power against its large-detuning law (test body)."""
     ring, theta, kappa = lle.make_ring(beta2=-3000e-27)
     grid = ring.grid(256)
     f2, zeta0 = 12.0, 10.0
@@ -641,7 +614,7 @@ def lle_mean_power(tn, lle):
 
 
 def lle_raman(tn, lle, zeta_list):
-    """LV5: the ratio of the Raman shift to Yi's formula (test body)."""
+    """The ratio of the Raman shift to Yi's formula (test body)."""
     raman = kx.DampedOscillator()
     ring, _, kappa = lle.make_ring(beta2=-3000e-27, raman=raman)
     n = 256
@@ -674,7 +647,7 @@ def lle_raman(tn, lle, zeta_list):
 
 
 def lle_dispersive_wave(tn, lle):
-    """LV6: peak and phase-matching roots of the dispersive wave (test body)."""
+    """Peak and phase-matching roots of the dispersive wave (test body)."""
     n = 512
     beta2 = -300e-27
     _, _, kappa = lle.make_ring(beta2=beta2)
@@ -713,7 +686,7 @@ def lle_dispersive_wave(tn, lle):
 
 
 def lle_scans(ts, lle):
-    """LV1 and LV2: scans from vacuum noise against Newton and the existence limit."""
+    """Scans from vacuum noise against Newton and the existence limit (test bodies)."""
     ring, _, kappa = lle.make_ring(beta2=ts.BETA2)
     grid = ring.grid(ts.N_MODES)
     power = lle.pump_of(ring, grid, 0.0, ts.F2).power
@@ -796,7 +769,7 @@ def lle_data() -> dict:
 
     t0 = time.perf_counter()
     scan_held, scans, zeta, limit = lle_scans(ts, lle)
-    stage("LV1, LV2: scans from noise", t0)
+    stage("scans from noise", t0)
     timings["scans"] = time.perf_counter() - t0
     one = [h for h in scan_held if h["solitons"] == 1 and h["success"]]
     rows.append(
@@ -869,7 +842,7 @@ def lle_data() -> dict:
                 absolute=True,
             )
         )
-    stage("LV3: folds", t0)
+    stage("continuation folds", t0)
     t0 = time.perf_counter()
     mean_power, law = lle_mean_power(tn, lle)
     rows.append(
@@ -883,7 +856,7 @@ def lle_data() -> dict:
             relative=mean_power / law - 1,
         )
     )
-    stage("LV4: mean power", t0)
+    stage("mean power", t0)
     t0 = time.perf_counter()
     zetas = [8.0, 12.0, 16.0, 20.0]
     ratios = lle_raman(tn, lle, zetas)
@@ -901,7 +874,7 @@ def lle_data() -> dict:
                 tested=tested,
             )
         )
-    stage("LV5: Raman shift", t0)
+    stage("Lugiato-Lefever Raman shift", t0)
     t0 = time.perf_counter()
     waves = lle_dispersive_wave(tn, lle)
     rows.extend(
@@ -917,7 +890,7 @@ def lle_data() -> dict:
         )
         for w in waves
     )
-    stage("LV6: dispersive wave", t0)
+    stage("dispersive wave", t0)
     t0 = time.perf_counter()
     ikeda = [ti.ikeda_comb_power(lle, q) for q in ti.QUALITY_FACTORS]
     alphas = np.array([a for a, _ in ikeda])
@@ -944,7 +917,7 @@ def lle_data() -> dict:
             band=[1 - 3 * 0.06, 1 + 3 * 0.06],
         )
     )
-    stage("LV7: Ikeda", t0)
+    stage("Ikeda map", t0)
     return {
         "rows": rows,
         "ikeda_alpha": alphas,
