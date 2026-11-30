@@ -33,6 +33,10 @@ verify *args:
 front-page-data:
     JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
 
+# Regenerate the validation figures and numbers of the docs (committed output; about ten minutes).
+validation-figures:
+    JAX_PLATFORMS=cpu uv run --group docs python tools/validation_figures.py
+
 # Re-execute the tutorials in place with the docs IPython profile (kerrax style, light/dark figure pairs): all of docs/tutorials/*.ipynb, or only those named (`just notebooks supercontinuum`).
 notebooks *names:
     files=(); for name in {{ names }}; do files+=("docs/tutorials/$(basename "$name" .ipynb).ipynb"); done; \
