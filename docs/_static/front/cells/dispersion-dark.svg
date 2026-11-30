@@ -57,72 +57,119 @@ L 0 2.5
      </g>
      <g id="text_1">
       <!-- −30 -->
-      <g style="fill: #949a96" transform="translate(37.140977 289.338477) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(38.15 291.0625) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-c9c" d="M 678 2272 
-L 4684 2272 
-L 4684 1741 
-L 678 1741 
-L 678 2272 
+        <path id="IBMPlexMono-Regular-78" d="M 397 1734 
+L 397 2170 
+L 3443 2170 
+L 3443 1734 
+L 397 1734 
 z
 " transform="scale(0.015625)"/>
-        <path id="DejaVuSans-16" d="M 2597 2516 
-Q 3050 2419 3304 2112 
-Q 3559 1806 3559 1356 
-Q 3559 666 3084 287 
-Q 2609 -91 1734 -91 
-Q 1441 -91 1130 -33 
-Q 819 25 488 141 
-L 488 750 
-Q 750 597 1062 519 
-Q 1375 441 1716 441 
-Q 2309 441 2620 675 
-Q 2931 909 2931 1356 
-Q 2931 1769 2642 2001 
-Q 2353 2234 1838 2234 
-L 1294 2234 
-L 1294 2753 
-L 1863 2753 
-Q 2328 2753 2575 2939 
-Q 2822 3125 2822 3475 
-Q 2822 3834 2567 4026 
-Q 2313 4219 1838 4219 
-Q 1578 4219 1281 4162 
-Q 984 4106 628 3988 
-L 628 4550 
-Q 988 4650 1302 4700 
-Q 1616 4750 1894 4750 
-Q 2613 4750 3031 4423 
-Q 3450 4097 3450 3541 
-Q 3450 3153 3228 2886 
-Q 3006 2619 2597 2516 
+        <path id="IBMPlexMono-Regular-39" d="M 1728 2573 
+Q 2195 2573 2428 2781 
+Q 2662 2989 2662 3315 
+L 2662 3360 
+Q 2662 3718 2435 3897 
+Q 2208 4077 1843 4077 
+Q 1485 4077 1264 3920 
+Q 1043 3763 902 3507 
+L 499 3814 
+Q 582 3949 704 4080 
+Q 826 4211 989 4313 
+Q 1152 4416 1366 4480 
+Q 1581 4544 1856 4544 
+Q 2144 4544 2393 4470 
+Q 2643 4397 2828 4253 
+Q 3014 4109 3120 3897 
+Q 3226 3686 3226 3418 
+Q 3226 3200 3158 3027 
+Q 3091 2854 2972 2726 
+Q 2854 2598 2694 2508 
+Q 2534 2419 2355 2374 
+L 2355 2349 
+Q 2541 2310 2713 2224 
+Q 2886 2138 3020 2000 
+Q 3155 1862 3235 1667 
+Q 3315 1472 3315 1222 
+Q 3315 934 3203 694 
+Q 3091 454 2889 284 
+Q 2688 115 2403 19 
+Q 2118 -77 1773 -77 
+Q 1478 -77 1251 -13 
+Q 1024 51 848 160 
+Q 672 269 541 403 
+Q 410 538 307 685 
+L 710 992 
+Q 800 858 896 749 
+Q 992 640 1117 560 
+Q 1242 480 1402 435 
+Q 1562 390 1773 390 
+Q 2246 390 2499 608 
+Q 2752 826 2752 1229 
+L 2752 1280 
+Q 2752 1677 2505 1894 
+Q 2259 2112 1766 2112 
+L 1235 2112 
+L 1235 2573 
+L 1728 2573 
 z
 " transform="scale(0.015625)"/>
-        <path id="DejaVuSans-13" d="M 2034 4250 
-Q 1547 4250 1301 3770 
-Q 1056 3291 1056 2328 
-Q 1056 1369 1301 889 
-Q 1547 409 2034 409 
-Q 2525 409 2770 889 
-Q 3016 1369 3016 2328 
-Q 3016 3291 2770 3770 
-Q 2525 4250 2034 4250 
+        <path id="IBMPlexMono-Regular-36" d="M 1920 -77 
+Q 1510 -77 1216 80 
+Q 922 237 730 531 
+Q 538 826 448 1254 
+Q 358 1683 358 2234 
+Q 358 2778 448 3210 
+Q 538 3642 730 3936 
+Q 922 4230 1216 4387 
+Q 1510 4544 1920 4544 
+Q 2330 4544 2624 4387 
+Q 2918 4230 3110 3936 
+Q 3302 3642 3392 3210 
+Q 3482 2778 3482 2234 
+Q 3482 1683 3392 1254 
+Q 3302 826 3110 531 
+Q 2918 237 2624 80 
+Q 2330 -77 1920 -77 
 z
-M 2034 4750 
-Q 2819 4750 3233 4129 
-Q 3647 3509 3647 2328 
-Q 3647 1150 3233 529 
-Q 2819 -91 2034 -91 
-Q 1250 -91 836 529 
-Q 422 1150 422 2328 
-Q 422 3509 836 4129 
-Q 1250 4750 2034 4750 
+M 1920 390 
+Q 2189 390 2381 496 
+Q 2573 602 2691 794 
+Q 2810 986 2867 1258 
+Q 2925 1530 2925 1869 
+L 2925 2598 
+Q 2925 2931 2867 3206 
+Q 2810 3482 2691 3674 
+Q 2573 3866 2381 3971 
+Q 2189 4077 1920 4077 
+Q 1651 4077 1459 3971 
+Q 1267 3866 1148 3674 
+Q 1030 3482 972 3206 
+Q 915 2931 915 2598 
+L 915 1869 
+Q 915 1530 972 1258 
+Q 1030 986 1148 794 
+Q 1267 602 1459 496 
+Q 1651 390 1920 390 
+z
+M 1920 1856 
+Q 1696 1856 1609 1945 
+Q 1523 2035 1523 2163 
+L 1523 2304 
+Q 1523 2432 1609 2521 
+Q 1696 2611 1920 2611 
+Q 2144 2611 2230 2521 
+Q 2317 2432 2317 2304 
+L 2317 2163 
+Q 2317 2035 2230 1945 
+Q 2144 1856 1920 1856 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-c9c"/>
-       <use xlink:href="#DejaVuSans-16" transform="translate(83.796875 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(147.421875 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-78"/>
+       <use xlink:href="#IBMPlexMono-Regular-39" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -139,36 +186,41 @@ L 100.666667 22.4
      </g>
      <g id="text_2">
       <!-- −20 -->
-      <g style="fill: #949a96" transform="translate(93.807643 289.338477) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(94.816667 291.0625) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-15" d="M 1228 531 
-L 3431 531 
-L 3431 0 
-L 469 0 
-L 469 531 
-Q 828 903 1448 1529 
-Q 2069 2156 2228 2338 
-Q 2531 2678 2651 2914 
-Q 2772 3150 2772 3378 
-Q 2772 3750 2511 3984 
-Q 2250 4219 1831 4219 
-Q 1534 4219 1204 4116 
-Q 875 4013 500 3803 
-L 500 4441 
-Q 881 4594 1212 4672 
-Q 1544 4750 1819 4750 
-Q 2544 4750 2975 4387 
-Q 3406 4025 3406 3419 
-Q 3406 3131 3298 2873 
-Q 3191 2616 2906 2266 
-Q 2828 2175 2409 1742 
-Q 1991 1309 1228 531 
+        <path id="IBMPlexMono-Regular-38" d="M 3437 0 
+L 454 0 
+L 454 550 
+L 1946 1894 
+Q 2272 2189 2483 2499 
+Q 2694 2810 2694 3155 
+L 2694 3232 
+Q 2694 3635 2483 3856 
+Q 2272 4077 1856 4077 
+Q 1446 4077 1225 3869 
+Q 1005 3661 896 3315 
+L 416 3494 
+Q 480 3693 592 3881 
+Q 704 4070 877 4217 
+Q 1050 4365 1296 4454 
+Q 1542 4544 1869 4544 
+Q 2202 4544 2461 4448 
+Q 2720 4352 2896 4179 
+Q 3072 4006 3165 3769 
+Q 3258 3533 3258 3251 
+Q 3258 2995 3184 2771 
+Q 3110 2547 2979 2342 
+Q 2848 2138 2665 1942 
+Q 2483 1747 2259 1555 
+L 1011 467 
+L 3437 467 
+L 3437 0 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-c9c"/>
-       <use xlink:href="#DejaVuSans-15" transform="translate(83.796875 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(147.421875 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-78"/>
+       <use xlink:href="#IBMPlexMono-Regular-38" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -185,26 +237,27 @@ L 157.333333 22.4
      </g>
      <g id="text_3">
       <!-- −10 -->
-      <g style="fill: #949a96" transform="translate(150.47431 289.338477) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(151.483333 291.0625) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-14" d="M 794 531 
-L 1825 531 
-L 1825 4091 
-L 703 3866 
-L 703 4441 
-L 1819 4666 
-L 2450 4666 
-L 2450 531 
-L 3481 531 
-L 3481 0 
-L 794 0 
-L 794 531 
+        <path id="IBMPlexMono-Regular-37" d="M 544 0 
+L 544 467 
+L 1824 467 
+L 1824 4070 
+L 1779 4070 
+L 653 3021 
+L 339 3360 
+L 1523 4467 
+L 2362 4467 
+L 2362 467 
+L 3539 467 
+L 3539 0 
+L 544 0 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-c9c"/>
-       <use xlink:href="#DejaVuSans-14" transform="translate(83.796875 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(147.421875 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-78"/>
+       <use xlink:href="#IBMPlexMono-Regular-37" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -221,8 +274,8 @@ L 214 22.4
      </g>
      <g id="text_4">
       <!-- 0 -->
-      <g style="fill: #949a96" transform="translate(211.932187 289.338477) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-13"/>
+      <g style="fill: #949a96" transform="translate(212.05 291.0625) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-36"/>
       </g>
      </g>
     </g>
@@ -239,9 +292,9 @@ L 270.666667 22.4
      </g>
      <g id="text_5">
       <!-- 10 -->
-      <g style="fill: #949a96" transform="translate(266.531042 289.338477) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-14"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      <g style="fill: #949a96" transform="translate(266.766667 291.0625) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-37"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
       </g>
      </g>
     </g>
@@ -258,9 +311,9 @@ L 327.333333 22.4
      </g>
      <g id="text_6">
       <!-- 20 -->
-      <g style="fill: #949a96" transform="translate(323.197708 289.338477) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-15"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      <g style="fill: #949a96" transform="translate(323.433333 291.0625) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-38"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
       </g>
      </g>
     </g>
@@ -277,9 +330,9 @@ L 384 22.4
      </g>
      <g id="text_7">
       <!-- 30 -->
-      <g style="fill: #949a96" transform="translate(379.864375 289.338477) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-16"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      <g style="fill: #949a96" transform="translate(380.1 291.0625) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-39"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
       </g>
      </g>
     </g>
@@ -303,8 +356,8 @@ L -2.5 0
      </g>
      <g id="text_8">
       <!-- 0 -->
-      <g style="fill: #949a96" transform="translate(33.864375 280.869238) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-13"/>
+      <g style="fill: #949a96" transform="translate(34.1 281.73125) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-36"/>
       </g>
      </g>
     </g>
@@ -321,10 +374,10 @@ L 384 241.170333
      </g>
      <g id="text_9">
       <!-- 200 -->
-      <g style="fill: #949a96" transform="translate(25.593125 243.639571) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-15"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
+      <g style="fill: #949a96" transform="translate(26.3 244.501583) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-38"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -341,31 +394,32 @@ L 384 203.940665
      </g>
      <g id="text_10">
       <!-- 400 -->
-      <g style="fill: #949a96" transform="translate(25.593125 206.409904) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(26.3 207.271915) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-17" d="M 2419 4116 
-L 825 1625 
-L 2419 1625 
-L 2419 4116 
-z
-M 2253 4666 
-L 3047 4666 
-L 3047 1625 
-L 3713 1625 
-L 3713 1100 
-L 3047 1100 
-L 3047 0 
+        <path id="IBMPlexMono-Regular-3a" d="M 2419 0 
+L 2419 877 
+L 218 877 
+L 218 1350 
+L 2150 4467 
+L 2931 4467 
+L 2931 1318 
+L 3597 1318 
+L 3597 877 
+L 2931 877 
+L 2931 0 
 L 2419 0 
-L 2419 1100 
-L 313 1100 
-L 313 1709 
-L 2253 4666 
+z
+M 698 1318 
+L 2419 1318 
+L 2419 4051 
+L 2394 4051 
+L 698 1318 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-17"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-3a"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -382,42 +436,51 @@ L 384 166.710998
      </g>
      <g id="text_11">
       <!-- 600 -->
-      <g style="fill: #949a96" transform="translate(25.593125 169.180236) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(26.3 170.042248) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-19" d="M 2113 2584 
-Q 1688 2584 1439 2293 
-Q 1191 2003 1191 1497 
-Q 1191 994 1439 701 
-Q 1688 409 2113 409 
-Q 2538 409 2786 701 
-Q 3034 994 3034 1497 
-Q 3034 2003 2786 2293 
-Q 2538 2584 2113 2584 
+        <path id="IBMPlexMono-Regular-3c" d="M 1926 -77 
+Q 1574 -77 1292 41 
+Q 1011 160 816 381 
+Q 621 602 515 922 
+Q 410 1242 410 1638 
+Q 410 2138 560 2576 
+Q 710 3014 944 3376 
+Q 1178 3738 1466 4016 
+Q 1754 4294 2029 4467 
+L 2720 4467 
+Q 2355 4205 2070 3955 
+Q 1786 3706 1568 3434 
+Q 1350 3162 1203 2851 
+Q 1056 2541 960 2150 
+L 992 2138 
+Q 1152 2413 1414 2595 
+Q 1677 2778 2093 2778 
+Q 2387 2778 2630 2682 
+Q 2874 2586 3053 2406 
+Q 3232 2227 3331 1971 
+Q 3430 1715 3430 1402 
+Q 3430 1075 3321 803 
+Q 3213 531 3017 336 
+Q 2822 141 2544 32 
+Q 2266 -77 1926 -77 
 z
-M 3366 4563 
-L 3366 3988 
-Q 3128 4100 2886 4159 
-Q 2644 4219 2406 4219 
-Q 1781 4219 1451 3797 
-Q 1122 3375 1075 2522 
-Q 1259 2794 1537 2939 
-Q 1816 3084 2150 3084 
-Q 2853 3084 3261 2657 
-Q 3669 2231 3669 1497 
-Q 3669 778 3244 343 
-Q 2819 -91 2113 -91 
-Q 1303 -91 875 529 
-Q 447 1150 447 2328 
-Q 447 3434 972 4092 
-Q 1497 4750 2381 4750 
-Q 2619 4750 2861 4703 
-Q 3103 4656 3366 4563 
+M 1920 378 
+Q 2381 378 2633 627 
+Q 2886 877 2886 1331 
+L 2886 1382 
+Q 2886 1837 2633 2086 
+Q 2381 2336 1920 2336 
+Q 1459 2336 1206 2086 
+Q 954 1837 954 1382 
+L 954 1331 
+Q 954 877 1206 627 
+Q 1459 378 1920 378 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-19"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-3c"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -434,51 +497,61 @@ L 384 129.481331
      </g>
      <g id="text_12">
       <!-- 800 -->
-      <g style="fill: #949a96" transform="translate(25.593125 131.950569) scale(0.065 -0.065)">
+      <g style="fill: #949a96" transform="translate(26.3 132.812581) scale(0.065 -0.065)">
        <defs>
-        <path id="DejaVuSans-1b" d="M 2034 2216 
-Q 1584 2216 1326 1975 
-Q 1069 1734 1069 1313 
-Q 1069 891 1326 650 
-Q 1584 409 2034 409 
-Q 2484 409 2743 651 
-Q 3003 894 3003 1313 
-Q 3003 1734 2745 1975 
-Q 2488 2216 2034 2216 
+        <path id="IBMPlexMono-Regular-3e" d="M 1920 -77 
+Q 1530 -77 1235 22 
+Q 941 122 745 294 
+Q 550 467 451 704 
+Q 352 941 352 1216 
+Q 352 1677 601 1945 
+Q 851 2214 1261 2323 
+L 1261 2374 
+Q 902 2496 694 2768 
+Q 486 3040 486 3424 
+Q 486 3936 864 4240 
+Q 1242 4544 1920 4544 
+Q 2598 4544 2976 4240 
+Q 3354 3936 3354 3424 
+Q 3354 3040 3146 2768 
+Q 2938 2496 2579 2374 
+L 2579 2323 
+Q 2989 2214 3238 1945 
+Q 3488 1677 3488 1216 
+Q 3488 941 3389 704 
+Q 3290 467 3091 294 
+Q 2893 122 2601 22 
+Q 2310 -77 1920 -77 
 z
-M 1403 2484 
-Q 997 2584 770 2862 
-Q 544 3141 544 3541 
-Q 544 4100 942 4425 
-Q 1341 4750 2034 4750 
-Q 2731 4750 3128 4425 
-Q 3525 4100 3525 3541 
-Q 3525 3141 3298 2862 
-Q 3072 2584 2669 2484 
-Q 3125 2378 3379 2068 
-Q 3634 1759 3634 1313 
-Q 3634 634 3220 271 
-Q 2806 -91 2034 -91 
-Q 1263 -91 848 271 
-Q 434 634 434 1313 
-Q 434 1759 690 2068 
-Q 947 2378 1403 2484 
+M 1920 378 
+Q 2394 378 2662 589 
+Q 2931 800 2931 1184 
+L 2931 1325 
+Q 2931 1709 2665 1920 
+Q 2400 2131 1920 2131 
+Q 1440 2131 1174 1920 
+Q 909 1709 909 1325 
+L 909 1184 
+Q 909 800 1177 589 
+Q 1446 378 1920 378 
 z
-M 1172 3481 
-Q 1172 3119 1398 2916 
-Q 1625 2713 2034 2713 
-Q 2441 2713 2670 2916 
-Q 2900 3119 2900 3481 
-Q 2900 3844 2670 4047 
-Q 2441 4250 2034 4250 
-Q 1625 4250 1398 4047 
-Q 1172 3844 1172 3481 
+M 1920 2566 
+Q 2355 2566 2582 2752 
+Q 2810 2938 2810 3283 
+L 2810 3373 
+Q 2810 3718 2576 3904 
+Q 2342 4090 1920 4090 
+Q 1498 4090 1264 3904 
+Q 1030 3718 1030 3373 
+L 1030 3283 
+Q 1030 2938 1257 2752 
+Q 1485 2566 1920 2566 
 z
 " transform="scale(0.015625)"/>
        </defs>
-       <use xlink:href="#DejaVuSans-1b"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-3e"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
       </g>
      </g>
     </g>
@@ -495,11 +568,11 @@ L 384 92.251663
      </g>
      <g id="text_13">
       <!-- 1000 -->
-      <g style="fill: #949a96" transform="translate(21.4575 94.720902) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-14"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(190.875 0)"/>
+      <g style="fill: #949a96" transform="translate(22.4 95.582913) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-37"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(180 0)"/>
       </g>
      </g>
     </g>
@@ -516,11 +589,11 @@ L 384 55.021996
      </g>
      <g id="text_14">
       <!-- 1200 -->
-      <g style="fill: #949a96" transform="translate(21.4575 57.491234) scale(0.065 -0.065)">
-       <use xlink:href="#DejaVuSans-14"/>
-       <use xlink:href="#DejaVuSans-15" transform="translate(63.625 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(127.25 0)"/>
-       <use xlink:href="#DejaVuSans-13" transform="translate(190.875 0)"/>
+      <g style="fill: #949a96" transform="translate(22.4 58.353246) scale(0.065 -0.065)">
+       <use xlink:href="#IBMPlexMono-Regular-37"/>
+       <use xlink:href="#IBMPlexMono-Regular-38" transform="translate(60 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(120 0)"/>
+       <use xlink:href="#IBMPlexMono-Regular-36" transform="translate(180 0)"/>
       </g>
      </g>
     </g>

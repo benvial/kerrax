@@ -23,13 +23,13 @@ off-palette figure cannot reach the site silently.
 import base64
 import html
 import io
-import logging
 import struct
 import sys
 from pathlib import Path
 
 import matplotlib as mpl
 from matplotlib import colors as mcolors
+from matplotlib import font_manager
 from matplotlib import style as mstyle
 from matplotlib.artist import Artist
 from matplotlib.collections import Collection
@@ -121,17 +121,19 @@ def ramp(name):
     return LinearSegmentedColormap.from_list(name, RAMPS[name])
 
 
-def _not_a_missing_font(record):
-    # Matplotlib looks up every font.family entry and logs each family it lacks
-    # (the styles list IBM Plex Mono and Inter Tight first and fall back to
-    # DejaVu Sans). In a kernel that log line is stderr, which the docs build
-    # treats as a warning.
-    return not record.getMessage().startswith("findfont:")
+def register_fonts():
+    """Make matplotlib find the site's fonts, the TTF builds in ``docs/_mpl/fonts``.
+
+    Matplotlib cannot read the woff2 files the pages load, so without this every
+    figure falls back to DejaVu Sans. The front-page script calls it too.
+    """
+    for path in sorted((MPL_DIR / "fonts").glob("*.ttf")):
+        font_manager.fontManager.addfont(path)
 
 
 def apply_style():
     """Register the colormaps, then apply the light style."""
-    logging.getLogger("matplotlib.font_manager").addFilter(_not_a_missing_font)
+    register_fonts()
     for name in RAMPS:
         if name not in mpl.colormaps:
             mpl.colormaps.register(ramp(name))

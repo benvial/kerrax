@@ -7,13 +7,16 @@ the front page's images and hero numbers are committed files under
 """
 
 import ast
+import html
 import json
 import os
+import re
 import sys
 import textwrap
 import tomllib
 from pathlib import Path
 
+from latex2mathml.converter import convert as latex_to_mathml
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 from pygments import highlight
@@ -249,6 +252,19 @@ FRONT_ROWS = (
 )
 
 
+def _caption_html(text: str) -> str:
+    """A caption as HTML: the text escaped, each ``$...$`` turned into inline MathML.
+
+    MathML is built here so the front page needs no math script; browsers render
+    it natively in the page's own font and colour, in light and dark alike.
+    """
+    parts = re.split(r"\$([^$]+)\$", text)
+    return "".join(
+        latex_to_mathml(part) if i % 2 else html.escape(part)
+        for i, part in enumerate(parts)
+    )
+
+
 def _front_cells(path: Path) -> list[dict]:
     """The grid rows with their captions; a cell's name stands in for a missing one."""
     captions = {}
@@ -258,7 +274,7 @@ def _front_cells(path: Path) -> list[dict]:
         {
             "label": label,
             "cells": [
-                {"name": name, "caption": captions.get(name, fallback)}
+                {"name": name, "caption": _caption_html(captions.get(name, fallback))}
                 for name, fallback in cells
             ],
         }
