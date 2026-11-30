@@ -3,7 +3,7 @@
 import dataclasses
 import math
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import jax
 import jax.numpy as jnp
@@ -18,6 +18,9 @@ from kerrax._grid import Grid
 from kerrax._pytree import register_fields
 from kerrax._tabulated import Tabulated
 from kerrax._waveguide import Waveguide
+
+if TYPE_CHECKING:
+    from kerrax._coupled_mode import CoupledModeParameters
 
 
 def _is_concrete(tree) -> bool:
@@ -245,7 +248,7 @@ class Resonator:
             shock_time=shock_time,
         )
 
-    def coupled_mode_parameters(self, grid: Grid):
+    def coupled_mode_parameters(self, grid: Grid) -> "CoupledModeParameters":
         r"""The coupled-mode numbers at the carrier of ``grid``.
 
         The inverse of :meth:`from_coupled_mode`: the round trip through
