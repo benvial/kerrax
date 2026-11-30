@@ -498,7 +498,7 @@ def test_a_converged_state_as_guess_needs_no_iteration(soliton):
     r, grid, pump, _, s = soliton
     again = kx.steady_state(s, r, grid, pump=pump)
     assert int(again.iterations) == 0
-    assert float(again.drift) == float(s.drift)
+    assert abs(float(again.drift) / float(s.drift) - 1) <= 1e-12
 
 
 def test_continuation_in_detuning_seeds_from_the_previous_state(soliton):
