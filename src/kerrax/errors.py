@@ -12,3 +12,12 @@ class PropagationError(RuntimeError):
 
 class RamanWindowWarning(UserWarning):
     """The time window is too short for the Raman response to be resolved."""
+
+
+class SteadyStateError(RuntimeError):
+    """A steady-state solve did not converge.
+
+    Raised when the Newton iteration exhausts its budget, produces a non-finite
+    iterate, or its line search stalls. The message names the cause and the
+    remedy.
+    """

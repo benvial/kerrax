@@ -1,21 +1,26 @@
 r"""The adaptive step planner: accepted steps chosen under ``stop_gradient``.
 
+The evolution variable is a position :math:`z` (m) or a time :math:`t` (s); the planner
+treats it as one number and hands each step its absolute start.
+
 For each segment between two snapshot positions the planner runs trial steps
 of the chosen scheme with an I-controller on
 
-$$\mathrm{err}=\frac{\lVert e\rVert_2}
-{\mathrm{atol}+\mathrm{rtol}\,\lVert A_{n+1}\rVert_2}$$
+.. math::
 
-(the discrete $\ell^2$ norm over the time grid, so that ``atol`` is in
-$\sqrt{\mathrm W}$), accepts a step when $\mathrm{err}\le1$ and proposes
-$h\leftarrow h\,\mathrm{clip}(0.9\,\mathrm{err}^{-1/(q+1)},0.2,5)$ with $q=3$
-(RK4IP) or $q=2$ (split step), the order of the error estimate minus one. A
-rejected step never grows. The first trial is the whole length. A step clipped
+    \mathrm{err}=\frac{\lVert e\rVert_2}
+    {\mathrm{atol}+\mathrm{rtol}\,\lVert A_{n+1}\rVert_2}
+
+(the discrete :math:`\ell^2` norm over the time grid, so that ``atol`` is in
+:math:`\sqrt{\mathrm W}`), accepts a step when :math:`\mathrm{err}\le1` and proposes
+:math:`h\leftarrow h\,\mathrm{clip}(0.9\,\mathrm{err}^{-1/(q+1)},0.2,5)` with
+:math:`q=3` (RK4IP) or :math:`q=2` (split step), the order of the error estimate minus
+one. A rejected step never grows. The first trial is the whole length. A step clipped
 to land on a snapshot position tried less than the proposal, so the next proposal
 is the larger of the old one and the clipped step's own growth: it neither
 shrinks nor grows from an error measured on a shorter step. RK4IP carries the
 nonlinear term at the new point into the next trial (first same as last), so an
-accepted step costs four evaluations of $\hat N$, not five.
+accepted step costs four evaluations of :math:`\hat N`, not five.
 
 The result is the schedule (fractions of each segment), counts, the field at
 every snapshot as the planner computed it, and a failure code: the planner
@@ -74,7 +79,7 @@ def plan(
     atol: Array,
     max_steps: int,
 ) -> Plan:
-    r"""Plan the accepted steps from $z=0$ through the positions ``zs``.
+    r"""Plan the accepted steps from :math:`z=0` through the positions ``zs``.
 
     Args:
         spectrum0: Initial internal spectrum, ``(N,)``.
@@ -82,7 +87,7 @@ def plan(
         medium: The right-hand side arrays.
         method: ``"rk4ip"`` or ``"split_step"``.
         rtol: Relative tolerance of the local error.
-        atol: Absolute floor in $\sqrt{\mathrm W}$.
+        atol: Absolute floor in :math:`\sqrt{\mathrm W}`.
         max_steps: Slots (accepted steps) per segment; also the cap on the
             rejected steps per segment.
     """
@@ -116,9 +121,9 @@ def plan(
         lands = empty | (s.h >= rem)
         ht = jnp.where(empty, 0.0, jnp.where(lands, rem, s.h))
         if fsal:
-            new, e, nl_new = rk4ip_step_fsal(s.spectrum, ht, medium, s.nl)
+            new, e, nl_new = rk4ip_step_fsal(s.spectrum, ht, medium, s.nl, s.z)
         else:
-            new, e = stepper(s.spectrum, ht, medium, with_error=True)
+            new, e = stepper(s.spectrum, ht, medium, with_error=True, t=s.z)
             nl_new = s.nl
         ne = norm(e)
         err = jnp.where(ne == 0, 0.0, ne / (atol + rtol * norm(new)))

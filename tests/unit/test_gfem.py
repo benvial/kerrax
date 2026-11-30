@@ -19,16 +19,24 @@ C = 299792458.0
 F0 = C / 1.55e-6
 
 PUBLIC_NAMES = [
+    "CoupledModeParameters",
     "DampedOscillator",
+    "DetuningScan",
+    "EvolutionResult",
     "Grid",
     "HollenbeckCantrell",
     "LinAgrawal",
     "PropagationError",
     "PropagationResult",
+    "Pump",
     "RamanResponse",
     "RamanWindowWarning",
+    "Resonator",
     "SampledRaman",
     "SolverOptions",
+    "SteadyState",
+    "SteadyStateError",
+    "SteadyStateOptions",
     "StepSchedule",
     "Tabulated",
     "Waveguide",
@@ -36,13 +44,18 @@ PUBLIC_NAMES = [
     "alpha_from_db",
     "conventions",
     "dispersion_length",
+    "evolve",
     "gaussian_pulse",
+    "homogeneous_state",
     "nonlinear_length",
     "propagate",
     "sech_pulse",
+    "soliton_ansatz",
     "soliton_order",
     "soliton_peak_power",
     "soliton_period",
+    "steady_state",
+    "vacuum_noise",
 ]
 
 
