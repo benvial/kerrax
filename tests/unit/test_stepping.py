@@ -385,6 +385,26 @@ def test_block_replay_matches_the_single_block_replay_on_edge_shapes(monkeypatch
         assert np.linalg.norm(g_b - g_s) <= 1.9e-15 * np.linalg.norm(g_s), name
 
 
+def test_vmap_over_the_edge_patterns_matches_the_loop():
+    # batched fractions turn the slot and block conds into selects
+    patterns = _edge_patterns(BLOCK_K)
+    loop = _edge_runs(BLOCK_K, patterns)
+    params, vg = _edge_value_and_grad()
+    fractions = jnp.stack([_edge_fractions(BLOCK_K, u) for u in patterns.values()])
+    (_, out), g = jax.jit(jax.vmap(vg, in_axes=(None, 0)))(params, fractions)
+    for i, name in enumerate(patterns):
+        out_l, g_l = loop[name]
+        # R: select against cond changes no value; 3 x the worst measured forward
+        # (2.8 eps, jax 0.8.3), 1.9e-15 relative.
+        assert np.max(np.abs(np.asarray(out[i]) - out_l)) <= 3 * 2.8 * EPS * np.max(
+            np.abs(out_l)
+        ), name
+        g_v = _flat_gradient(jax.tree.map(lambda a, i=i: a[i], g))
+        # R: the batched program sums the cotangents differently; normwise, 3 x the
+        # worst measured (15.4 eps, jax 0.8.3), 1.0e-14.
+        assert np.linalg.norm(g_v - g_l) <= 3 * 15.4 * EPS * np.linalg.norm(g_l), name
+
+
 def test_single_slot_blocks_equal_two_direct_steps():
     w = jnp.asarray(SCAN_W)
     s0 = jnp.asarray([U0], dtype=jnp.complex128)
