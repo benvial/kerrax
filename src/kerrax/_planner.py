@@ -1,5 +1,8 @@
 r"""The adaptive step planner: accepted steps chosen under ``stop_gradient``.
 
+The evolution variable is a position $z$ (m) or a time $t$ (s); the planner
+treats it as one number and hands each step its absolute start.
+
 For each segment between two snapshot positions the planner runs trial steps
 of the chosen scheme with an I-controller on
 
@@ -116,9 +119,9 @@ def plan(
         lands = empty | (s.h >= rem)
         ht = jnp.where(empty, 0.0, jnp.where(lands, rem, s.h))
         if fsal:
-            new, e, nl_new = rk4ip_step_fsal(s.spectrum, ht, medium, s.nl)
+            new, e, nl_new = rk4ip_step_fsal(s.spectrum, ht, medium, s.nl, s.z)
         else:
-            new, e = stepper(s.spectrum, ht, medium, with_error=True)
+            new, e = stepper(s.spectrum, ht, medium, with_error=True, t=s.z)
             nl_new = s.nl
         ne = norm(e)
         err = jnp.where(ne == 0, 0.0, ne / (atol + rtol * norm(new)))
