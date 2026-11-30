@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="400pt" height="320pt" viewBox="0 0 400 320" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>kerrax</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 320 
+L 400 320 
+L 400 0 
+L 0 0 
+L 0 320 
+z
+" style="fill: none"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 214 213.236364 
+C 238.687998 213.236364 262.368163 203.427718 279.825213 185.970668 
+C 297.282264 168.513617 307.090909 144.833452 307.090909 120.145455 
+C 307.090909 95.457457 297.282264 71.777292 279.825213 54.320241 
+C 262.368163 36.863191 238.687998 27.054545 214 27.054545 
+C 189.312002 27.054545 165.631837 36.863191 148.174787 54.320241 
+C 130.717736 71.777292 120.909091 95.457457 120.909091 120.145455 
+C 120.909091 144.833452 130.717736 168.513617 148.174787 185.970668 
+C 165.631837 203.427718 189.312002 213.236364 214 213.236364 
+L 214 213.236364 
+z
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #181a19; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 214 198.341818 
+C 234.737918 198.341818 254.629257 190.102556 269.293179 175.438634 
+C 283.957101 160.774711 292.196364 140.883373 292.196364 120.145455 
+C 292.196364 99.407537 283.957101 79.516198 269.293179 64.852276 
+C 254.629257 50.188353 234.737918 41.949091 214 41.949091 
+C 193.262082 41.949091 173.370743 50.188353 158.706821 64.852276 
+C 144.042899 79.516198 135.803636 99.407537 135.803636 120.145455 
+C 135.803636 140.883373 144.042899 160.774711 158.706821 175.438634 
+C 173.370743 190.102556 193.262082 198.341818 214 198.341818 
+L 214 198.341818 
+z
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #181a19; stroke-width: 1.1; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 263.123172 49.990295 
+C 248.727952 39.910653 231.573319 34.501818 214 34.501818 
+C 196.426681 34.501818 179.272048 39.910653 164.876828 49.990295 
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #0a6e48; stroke-width: 3.2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 99.633239 238.370909 
+Q 123.236264 238.370909 145.721255 238.370909 
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #0a6e48; stroke-linecap: round"/>
+    <path d="M 142.921255 236.970909 
+L 145.721255 238.370909 
+L 142.921255 239.770909 
+z
+" clip-path="url(#p157738ea98)" style="fill: #0a6e48; stroke: #0a6e48; stroke-linecap: round"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 281.160511 238.370909 
+Q 304.763536 238.370909 327.248527 238.370909 
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #646966; stroke-linecap: round"/>
+    <path d="M 324.448527 236.970909 
+L 327.248527 238.370909 
+L 324.448527 239.770909 
+z
+" clip-path="url(#p157738ea98)" style="fill: #646966; stroke: #646966; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_1">
+    <path d="M 83.672727 245.818182 
+L 344.327273 245.818182 
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #181a19; stroke-width: 1.1"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 83.672727 230.923636 
+L 344.327273 230.923636 
+" clip-path="url(#p157738ea98)" style="fill: none; stroke: #181a19; stroke-width: 1.1"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p157738ea98">
+   <rect x="79.018182" y="22.4" width="269.963636" height="256"/>
+  </clipPath>
+ </defs>
+</svg>
