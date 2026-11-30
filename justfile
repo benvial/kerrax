@@ -31,7 +31,7 @@ test *args:
 verify *args:
     uv run pytest -m verification "$@"
 
-# Regenerate the front-page images and numbers of the docs (committed output).
+# Regenerate the front-page images and captions of the docs (committed output).
 front-page-data:
     JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
 

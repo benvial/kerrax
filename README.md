@@ -24,7 +24,11 @@ imported). They are written out in `kerrax.conventions`.
 
 ## Install
 
+From PyPI: `pip install kerrax`
+
 From a clone of the repository: `pip install -e .`
+
+Documentation: <https://bvial.info/kerrax/>
 
 ## A supercontinuum
 

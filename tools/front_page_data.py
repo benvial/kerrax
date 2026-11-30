@@ -1,4 +1,4 @@
-r"""Render the front-page images and numbers of the documentation from kerrax runs.
+r"""Render the front-page images and captions of the documentation from kerrax runs.
 
 Writes into ``docs/_static/front/``: the hero waterfall, the diagram cells (light
 and dark SVG) and ``front.json``. The files are committed and the docs build
@@ -411,15 +411,7 @@ def main() -> None:
     print(f"waterfall.webp: {size / 1e3:.0f} kB")
     for theme in THEMES:
         draw_cells(theme, d)
-    front = {
-        "D1_over_2pi_GHz": float(params.d1) / (2 * math.pi) / 1e9,
-        "D2_over_2pi_kHz": float(params.d2) / (2 * math.pi) / 1e3,
-        "kappa_over_2pi_MHz": kappa / (2 * math.pi) / 1e6,
-        "f2": F2,
-        "zeta0_range": [ZETA_START, ZETA_END],
-        "solitons": solitons,
-        "cells": CAPTIONS,
-    }
+    front = {"cells": CAPTIONS}
     (OUT / "front.json").write_text(
         json.dumps(front, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
