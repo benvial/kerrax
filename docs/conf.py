@@ -204,8 +204,7 @@ intersphinx_mapping = {
 # labels and the button. From the build: the diagram captions
 # (_static/front/front.json, written by the front-page data script; the
 # cell names stand in when it is absent) and the code panel (read from the
-# soliton-comb example). The numbers front.json also holds are a record of the
-# run; the page does not print them.
+# soliton-comb example).
 
 
 def _status(version: str) -> str:
