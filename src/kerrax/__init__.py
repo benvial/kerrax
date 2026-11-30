@@ -13,6 +13,7 @@ jax.config.update("jax_enable_x64", True)  # must precede every submodule import
 from importlib.metadata import PackageNotFoundError, version  # noqa: E402
 
 from kerrax import conventions  # noqa: E402
+from kerrax._coupled_mode import CoupledModeParameters  # noqa: E402
 from kerrax._grid import Grid  # noqa: E402
 from kerrax._propagate import (  # noqa: E402
     PropagationResult,
@@ -58,6 +59,7 @@ except PackageNotFoundError:  # pragma: no cover - source tree without install
     __version__ = "0+unknown"
 
 __all__ = [
+    "CoupledModeParameters",
     "DampedOscillator",
     "DetuningScan",
     "Grid",

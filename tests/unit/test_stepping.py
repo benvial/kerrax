@@ -1,0 +1,443 @@
+"""The shared stepping core: additive drive, exact scan phase, axis-aware messages."""
+
+import itertools
+
+import jax
+import jax.numpy as jnp
+import numpy as np
+import pytest
+import scipy.constants
+import scipy.integrate
+
+import kerrax as kx
+from kerrax import _planner
+from kerrax._constants import HBAR, C
+from kerrax._replay import replay
+from kerrax._steppers import (
+    Medium,
+    ScanKnots,
+    nonlinear,
+    rk4ip_step,
+    scan_phase,
+    split_step,
+)
+from kerrax._stepping import (
+    T_AXIS,
+    Z_AXIS,
+    _check_schedule,
+    _checked_positions,
+    _failure_message,
+    plan_and_replay,
+)
+
+EPS = float(np.finfo(np.float64).eps)
+
+
+# -- constants ---------------------------------------------------------------------
+
+
+def test_exact_constants():
+    assert scipy.constants.c == C == 299792458.0
+    # h is exact in SI 2019; $\hbar=h/2\pi$ is one division, so two eps cover the
+    # rounding of the two sides.
+    assert pytest.approx(scipy.constants.h / (2 * np.pi), rel=2 * EPS) == HBAR
+
+
+# -- the scan phase ----------------------------------------------------------------
+
+KNOT_T = np.array([0.5, 1.0, 1.0, 2.0])  # a jump at 1.0
+KNOT_W = np.array([1.0, 2.0, 4.0, 3.0])
+
+
+def _reference_phase(t, knot_t, knot_w):
+    """$\\int_0^t w$ by adaptive quadrature broken at the knots."""
+
+    def w(x):
+        return np.interp(x, knot_t, knot_w)
+
+    inner = [k for k in np.unique(knot_t) if 0 < k < t]
+    return scipy.integrate.quad(
+        w, 0.0, t, points=inner or None, epsabs=0, epsrel=2e-14
+    )[0]
+
+
+def test_scan_phase_matches_fine_quadrature_with_a_repeated_knot():
+    knots = ScanKnots(jnp.asarray(KNOT_T), jnp.asarray(KNOT_W))
+    ts = np.array([0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0])
+    got = np.asarray(jax.vmap(lambda t: scan_phase(knots, t))(jnp.asarray(ts)))
+    ref = np.array([_reference_phase(t, KNOT_T, KNOT_W) for t in ts])
+    # R: a few cumulative sums and one quadratic, about 10 eps; the ticket's 1e-13.
+    np.testing.assert_allclose(got, ref, rtol=1e-13, atol=0)
+    assert float(scan_phase(knots, jnp.asarray(0.0))) == 0.0
+
+
+def test_scan_phase_derivative_is_the_detuning():
+    knots = ScanKnots(jnp.asarray(KNOT_T), jnp.asarray(KNOT_W))
+    ts = np.array([0.2, 0.7, 1.4, 1.9, 2.5])  # away from the knots
+    d = jax.vmap(jax.grad(lambda t: scan_phase(knots, t)))(jnp.asarray(ts))
+    np.testing.assert_allclose(d, np.interp(ts, KNOT_T, KNOT_W), rtol=4 * EPS, atol=0)
+
+
+def test_scan_phase_single_knot_is_constant_detuning():
+    knots = ScanKnots(jnp.asarray([0.4]), jnp.asarray([3.0]))
+    for t in (0.1, 0.4, 2.0):
+        assert float(scan_phase(knots, jnp.asarray(t))) == pytest.approx(
+            3.0 * t, rel=4 * EPS
+        )
+
+
+def test_scan_phase_decreasing_traced_knots_are_nan():
+    knots = ScanKnots(jnp.asarray([1.0, 0.5]), jnp.asarray([1.0, 2.0]))
+    assert bool(jnp.isnan(scan_phase(knots, jnp.asarray(2.0))))
+
+
+# -- scalar ODE: orders of the steppers with a drive and a scan -----------------------
+
+# Knots on the step boundaries of every step count used below (T/n is a divisor of
+# 0.75), where the order of the scheme is what is measured; knots inside steps are
+# a separate test.
+SCAN_T = np.array([0.0, 0.75, 1.5, 2.25])
+SCAN_W = np.array([2.0, -3.0, 4.0, 1.0])
+INNER_T = np.array([0.0, 0.8, 1.7, 2.9])  # never a multiple of T/n for odd n
+U0 = 0.7 + 0.2j
+PUMP = 1.5
+T_END = 3.0
+
+
+def _scalar_medium(scan_t=SCAN_T, scan_w=SCAN_W):
+    return Medium(
+        linear=jnp.zeros(1, dtype=jnp.complex128),
+        gamma=jnp.asarray(0.0, dtype=jnp.complex128),
+        fraction=None,
+        raman_transfer=None,
+        tau_shock=jnp.asarray(0.0),
+        offset_omega=jnp.zeros(1),
+        drive=jnp.asarray([PUMP], dtype=jnp.complex128),
+        scan=ScanKnots(jnp.asarray(scan_t), jnp.asarray(scan_w)),
+    )
+
+
+def _exact_scalar(scan_t, scan_w):
+    """$\\dot u=-i\\Delta\\omega(t)u+p$ by DOP853 between the knots."""
+    u = np.array([U0.real, U0.imag])
+    edges = [0.0, *[k for k in np.unique(scan_t) if 0 < k < T_END], T_END]
+    for a, b in itertools.pairwise(edges):
+
+        def rhs(t, y):
+            z = y[0] + 1j * y[1]
+            dz = -1j * np.interp(t, scan_t, scan_w) * z + PUMP
+            return [dz.real, dz.imag]
+
+        u = scipy.integrate.solve_ivp(
+            rhs, (a, b), u, method="DOP853", rtol=1e-13, atol=1e-15
+        ).y[:, -1]
+    return u[0] + 1j * u[1]
+
+
+def _fixed_steps(step, medium, n):
+    h = T_END / n
+    s = jnp.asarray([U0], dtype=jnp.complex128)
+    for k in range(n):
+        s = step(s, h, medium, t=k * h)
+    return complex(s[0])
+
+
+def _order(step, scan_t, scan_w, ns):
+    medium = _scalar_medium(scan_t, scan_w)
+    ref = _exact_scalar(scan_t, scan_w)
+    errs = [abs(_fixed_steps(step, medium, n) - ref) for n in ns]
+    slope = np.polyfit(np.log(1.0 / np.asarray(ns)), np.log(errs), 1)[0]
+    return slope, errs
+
+
+def test_rk4ip_order_with_drive_and_scan():
+    slope, errs = _order(rk4ip_step, SCAN_T, SCAN_W, [12, 24, 48, 96])
+    assert errs[-1] > 1e3 * EPS  # above the round-off floor
+    assert 3.8 <= slope <= 4.2, (slope, errs)
+
+
+def test_split_step_order_with_drive_and_scan():
+    slope, errs = _order(split_step, SCAN_T, SCAN_W, [24, 48, 96, 192])
+    assert errs[-1] > 1e3 * EPS
+    assert 1.8 <= slope <= 2.2, (slope, errs)
+
+
+def test_knots_inside_steps_cost_one_step_of_order_three():
+    # The rate has a kink at a knot, so $e^{i\Phi}$ has a jump in its second
+    # derivative: one step per knot loses one order (local error $h^3$, law). The
+    # measured constant is $err\,(n/T)^3\le0.093$ for n = 13..509 (RK4IP); the
+    # bound takes x3. The planner's error control resolves that step.
+    ns = [13, 29, 61, 127, 253, 509]
+    _, errs = _order(rk4ip_step, INNER_T, SCAN_W, ns)
+    for n, e in zip(ns, errs, strict=True):
+        assert e <= 3 * 0.093 * (T_END / n) ** 3, (n, e)
+
+
+def test_a_jump_in_the_scan_is_integrated_exactly():
+    # a jump (repeated knot) on a step boundary: Phi stays continuous, order 4
+    scan_t = np.array([0.0, 1.0, 1.0, 2.25])
+    scan_w = np.array([2.0, 2.0, -3.0, 1.0])
+    slope, errs = _order(rk4ip_step, scan_t, scan_w, [12, 24, 48, 96])
+    assert 3.8 <= slope <= 4.2, (slope, errs)
+
+
+# -- the drive and the unchanged GNLSE path -------------------------------------------
+
+
+def _gnlse_medium(n=16):
+    rng = np.random.default_rng(3)
+    om = 2 * np.pi * np.fft.fftfreq(n, 1e-14)
+    return Medium(
+        linear=jnp.asarray(-0.3 + 1j * 2e-26 * om**2),
+        gamma=jnp.asarray(0.1 + 0.01j),
+        fraction=None,
+        raman_transfer=None,
+        tau_shock=jnp.asarray(1e-15),
+        offset_omega=jnp.asarray(om),
+    ), jnp.asarray(rng.normal(size=n) + 1j * rng.normal(size=n))
+
+
+def _reference_rk4ip(spectrum, h, medium):
+    """The autonomous RK4IP written out, as before the drive and scan existed."""
+    nl = nonlinear(medium)
+    half = jnp.exp(medium.linear * (h / 2))
+    ai = half * spectrum
+    k1 = half * (h * nl(spectrum))
+    k2 = h * nl(ai + k1 / 2)
+    k3 = h * nl(ai + k2 / 2)
+    k4 = h * nl(half * (ai + k3))
+    return half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
+
+
+def test_no_drive_no_scan_equals_the_autonomous_scheme():
+    medium, s = _gnlse_medium()
+    assert medium.drive is None
+    assert medium.scan is None
+    new = rk4ip_step(s, 0.01, medium)
+    ref = _reference_rk4ip(s, 0.01, medium)
+    # R: identical operations; only XLA fusion may differ, a few eps.
+    assert float(jnp.linalg.norm(new - ref) / jnp.linalg.norm(ref)) < 8 * EPS
+
+
+def test_the_drive_is_added_to_the_nonlinear_map():
+    medium, s = _gnlse_medium()
+    drive = jnp.zeros(16, dtype=jnp.complex128).at[0].set(0.7 - 0.2j)
+    base = nonlinear(medium)(s)
+    driven = nonlinear(medium._replace(drive=drive))(s)
+    np.testing.assert_array_equal(driven, base + drive)
+
+
+def test_a_constant_drive_on_a_decaying_mode_reaches_the_steady_state():
+    # $\dot u=-a u+p$: the fixed point is $p/a$ and RK4IP stays on it to its
+    # truncation error; for $ah=0.1$ that is below $10^{-6}$ relative.
+    a, p = 2.0, 3.0
+    medium = Medium(
+        linear=jnp.asarray([-a + 0j]),
+        gamma=jnp.asarray(0.0, dtype=jnp.complex128),
+        fraction=None,
+        raman_transfer=None,
+        tau_shock=jnp.asarray(0.0),
+        offset_omega=jnp.zeros(1),
+        drive=jnp.asarray([p + 0j]),
+    )
+    s = jnp.asarray([p / a + 0j])
+    out = rk4ip_step(s, 0.05, medium)
+    assert abs(complex(out[0]) - p / a) < 1e-6 * p / a
+
+
+# -- replay: time carried across slots and segments ------------------------------------
+
+
+def _fractions(n_seg, n_slots, used):
+    f = np.zeros((n_seg, n_slots))
+    f[:, :used] = 1.0 / used
+    return jnp.asarray(f)
+
+
+def test_replay_carries_the_time_across_segments():
+    medium = _scalar_medium()
+    s0 = jnp.asarray([U0], dtype=jnp.complex128)
+    # one segment of 12 steps, against 3 segments of 4 steps on the same step grid
+    one = replay(s0, jnp.asarray([T_END]), _fractions(1, 16, 12), medium, "rk4ip")
+    three = replay(s0, jnp.full(3, T_END / 3), _fractions(3, 16, 4), medium, "rk4ip")
+    # R: the same 12 steps of the same length; start times differ by cumulative
+    # sums of equal pieces, a few eps of 3 in t, times |Phi'|=4 over a step.
+    assert abs(complex(three[-1, 0]) - complex(one[0, 0])) < 1e-13
+    ref = _exact_scalar(SCAN_T, SCAN_W)
+    # R: RK4IP is fourth order; its measured error for 12 steps is 7.5e-4, x3.
+    assert abs(complex(one[0, 0]) - ref) < 2.3e-3
+
+
+def test_replay_gradient_of_the_scan_matches_finite_differences():
+    s0 = jnp.asarray([U0], dtype=jnp.complex128)
+    fr = _fractions(2, 8, 6)
+    dz = jnp.asarray([1.2, 1.8])
+
+    def loss(w):
+        m = _scalar_medium(scan_w=w)
+        return jnp.abs(replay(s0, dz, fr, m, "rk4ip")[-1, 0]) ** 2
+
+    w0 = jnp.asarray(SCAN_W)
+    g = jax.grad(loss)(w0)
+    # R: central differences with step d: round-off eps/d, truncation d^2 f'''/6;
+    # d = 1e-5 gives about 1e-11 each on an O(1) loss, so 1e-7 has margin x1e3.
+    d = 1e-5
+    fd = np.array(
+        [
+            (loss(w0.at[i].add(d)) - loss(w0.at[i].add(-d))) / (2 * d)
+            for i in range(len(SCAN_W))
+        ]
+    )
+    np.testing.assert_allclose(g, fd, rtol=1e-7, atol=1e-9)
+
+
+# -- messages and checks by axis -----------------------------------------------------
+
+
+def test_t_axis_failure_message_reads_as_the_spec():
+    ts = np.array([1e-9, 1.5e-9, 2e-9, 3e-9])
+    assert _failure_message(_planner.BUDGET, 3, ts, 4096, T_AXIS) == (
+        "the step budget max_steps=4096 ran out in segment 3 (t from 2e-09 s to "
+        "3e-09 s). Raise max_steps, loosen rtol, or add t values to split the "
+        "segment."
+    )
+
+
+def test_z_axis_messages_are_the_gnlse_ones_byte_for_byte():
+    zs = np.array([0.1, 0.25])
+    where = "segment 1 (z from 0.1 m to 0.25 m)"
+    assert _failure_message(_planner.BUDGET, 1, zs, 8, Z_AXIS) == (
+        f"the step budget max_steps=8 ran out in {where}. Raise max_steps, "
+        "loosen rtol, or add z positions to split the segment."
+    )
+    assert _failure_message(_planner.NON_FINITE, 1, zs, 8, Z_AXIS) == (
+        f"the error estimate is not finite in {where}. Raise max_steps, loosen "
+        "rtol, or add z positions to split the segment; check the input "
+        "envelope and the waveguide for NaN or overflow."
+    )
+    assert _failure_message(_planner.FLOOR, 0, zs, 8, Z_AXIS) == (
+        "the step size reached its floor in segment 0 (z from 0 m to 0.1 m). "
+        "Raise max_steps, loosen rtol, or add z positions to split the segment."
+    )
+    assert _failure_message(_planner.DECREASING, 1, zs, 8, Z_AXIS) == (
+        f"z decreases at {where}: the propagation positions must be nondecreasing."
+    )
+    assert _failure_message(_planner.INVALID_Z, 1, zs, 8, Z_AXIS) == (
+        f"z is negative or not finite at {where}: the propagation positions "
+        "must be finite, non-negative and nondecreasing."
+    )
+
+
+def test_non_finite_t_message_names_the_scan():
+    msg = _failure_message(_planner.NON_FINITE, 0, np.array([1e-9]), 8, T_AXIS)
+    assert "detuning scan" in msg
+    assert "NaN" in msg
+
+
+def test_checked_positions_messages_by_axis():
+    with pytest.raises(ValueError, match=r"^t must be finite, non-negative and non"):
+        _checked_positions([0.0, -1.0], T_AXIS)
+    with pytest.raises(ValueError, match=r"positions in m along the waveguide"):
+        _checked_positions([0.0, -1.0], Z_AXIS)
+    with pytest.raises(ValueError, match=r"^t must hold at least one time"):
+        _checked_positions([], T_AXIS)
+    with pytest.raises(
+        ValueError, match=r"^z must be a scalar or a 1-D array of positions in m"
+    ):
+        _checked_positions(np.zeros((2, 2)), Z_AXIS)
+    assert _checked_positions(2e-9, T_AXIS).shape == (1,)
+
+
+def test_check_schedule_messages_name_the_axis():
+    opts = kx.SolverOptions(max_steps=4)
+    sched = kx.StepSchedule(
+        fractions=jnp.zeros((2, 4)),
+        accepted=jnp.zeros(2),
+        rejected=jnp.zeros(2),
+    )
+    with pytest.raises(ValueError, match=r"expected \(len\(t\), options.max_steps\)"):
+        _check_schedule(sched, opts, jnp.zeros(3), T_AXIS)
+    with pytest.raises(ValueError, match=r"expected \(len\(z\), options.max_steps\)"):
+        _check_schedule(sched, opts, jnp.zeros(3), Z_AXIS)
+
+
+# -- the generic plan and replay on a time axis --------------------------------------
+
+GRID = kx.Grid(8, 1e-9, 1550e-9)
+
+
+def _toy_build(params, grid):
+    """A static builder: drive on modes 0 and 3, a scan, a fast phase on mode 3."""
+    n = grid.n_points
+    linear = jnp.zeros(n, dtype=jnp.complex128).at[3].set(params["rate"])
+    drive = jnp.zeros(n, dtype=jnp.complex128).at[jnp.asarray([0, 3])].set(params["p"])
+    return Medium(
+        linear=linear,
+        gamma=jnp.asarray(0.3 + 0j),
+        fraction=None,
+        raman_transfer=None,
+        tau_shock=jnp.asarray(0.0),
+        offset_omega=jnp.zeros(n),
+        drive=drive,
+        scan=ScanKnots(params["knot_t"], params["knot_w"]),
+    )
+
+
+def _params(rate=1j * 2.0):
+    return {
+        "rate": jnp.asarray(rate),
+        "p": jnp.asarray(1.0 + 0j),
+        "knot_t": jnp.asarray([0.0, 1.0, 2.0]),
+        "knot_w": jnp.asarray([0.0, 3.0, -1.0]),
+    }
+
+
+def _run(ts, *, max_steps=64, params=None, rtol=1e-8):
+    params = _params() if params is None else params
+    env = jnp.ones(8, dtype=jnp.complex128)
+    return plan_and_replay(
+        env,
+        params,
+        jnp.asarray(ts),
+        jnp.asarray(rtol),
+        jnp.asarray(0.0),
+        grid=GRID,
+        method="rk4ip",
+        max_steps=max_steps,
+        callback=False,
+        build=_toy_build,
+        axis=T_AXIS,
+    )
+
+
+def test_plan_and_replay_on_a_time_axis_with_a_scan():
+    ts = [0.7, 1.5, 3.0]
+    out, fractions, accepted, _, code, _ = _run(ts, max_steps=512)
+    assert int(code) == _planner.OK
+    assert int(jnp.min(accepted)) > 0
+    assert fractions.shape == (3, 512)
+    medium = _toy_build(_params(), GRID)
+    s0 = jnp.fft.ifft(jnp.ones(8, dtype=jnp.complex128))
+    dz = jnp.diff(jnp.asarray(ts), prepend=0.0)
+    # the planner's own steps replayed: the same operations, start times from a
+    # running sum instead of the planner's position; measured 1.9e-15, x3
+    again = jnp.fft.fft(replay(s0, dz, fractions, medium, "rk4ip"), axis=-1)
+    err = float(jnp.linalg.norm(again - out) / jnp.linalg.norm(out))
+    assert err < 6e-15, err
+    # a fine fixed schedule (4096 steps per segment, RK4 error ~ (h/T)^4) as reference
+    fine = jnp.full((3, 4096), 1.0 / 4096)
+    ref = jnp.fft.fft(replay(s0, dz, fine, medium, "rk4ip"), axis=-1)
+    # R: global error of RK4IP about 20 rtol (measured law of the adaptive
+    # planner), x3 margin.
+    assert float(jnp.linalg.norm(out - ref) / jnp.linalg.norm(ref)) < 60e-8
+
+
+def test_a_time_axis_budget_failure_reads_with_t_in_seconds():
+    params = _params(rate=1j * 400.0)
+    out, _, _, _, code, segment = _run([1.0, 2.0], max_steps=1, params=params)
+    assert int(code) == _planner.BUDGET
+    msg = _failure_message(int(code), int(segment), np.array([1.0, 2.0]), 1, T_AXIS)
+    assert msg.startswith("the step budget max_steps=1 ran out in segment ")
+    assert "(t from " in msg
+    assert msg.endswith("or add t values to split the segment.")
+    assert bool(jnp.all(jnp.isnan(out[int(segment) :])))

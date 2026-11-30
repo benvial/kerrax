@@ -19,6 +19,14 @@ Two schemes are provided.
   $\partial_z\tilde A=\hat N(\tilde A)$. Its error estimate is step doubling:
   the difference of two half steps and one full step. The accepted solution is
   the two half steps.
+
+Two optional additions serve resonators. A ``drive`` is a constant additive term
+of the right-hand side (it enters every RK4 stage, never the linear flow). A
+``scan`` is a piecewise-linear uniform detuning $\Delta\omega(t)$ whose flow over
+$[a,b]$ is the scalar $e^{-i[\Phi(b)-\Phi(a)]}$ with $\Phi=\int_0^t\Delta\omega$
+in closed form; each step then takes its absolute start $t$ and uses two
+different half-step propagators. Without both, the operations are those of the
+autonomous scheme.
 """
 
 from collections.abc import Callable
@@ -40,6 +48,16 @@ EMBEDDED_WEIGHTS = (1 / 6, 1 / 3, 1 / 3, 1 / 15, 1 / 10)
 _ERROR_K4, _ERROR_K5 = (SOLUTION_WEIGHTS[i] - EMBEDDED_WEIGHTS[i] for i in (3, 4))
 
 
+class ScanKnots(NamedTuple):
+    """Knots of a piecewise-linear uniform detuning (a pytree).
+
+    Held constant outside the knots; a repeated time is a jump.
+    """
+
+    t: Array  # ``(k,)`` non-decreasing, evolution variable units
+    omega: Array  # ``(k,)`` detuning, 1/(evolution variable units)
+
+
 class Medium(NamedTuple):
     """The arrays that define the right-hand side on a grid (a pytree)."""
 
@@ -49,12 +67,48 @@ class Medium(NamedTuple):
     raman_transfer: Array | None  # $\tilde H_R(\Omega_k)$, ``(N,)``, or ``None``
     tau_shock: Array  # 0-d, s
     offset_omega: Array  # $\Omega_k$, ``(N,)``, rad/s
+    drive: Array | None = None  # constant additive term, ``(N,)`` internal spectrum
+    scan: ScanKnots | None = None  # detuning knots, integrated exactly
+
+
+def scan_phase(knots: ScanKnots, t: Array) -> Array:
+    r"""$\Phi(t)=\int_0^t\Delta\omega\,\mathrm dt'$ for a piecewise-linear detuning.
+
+    Cumulative trapezoids over the knots, a quadratic inside each interval, and
+    the end values held constant outside (linear in $t$). Where two knots share
+    a time the slope is taken as zero, so a jump keeps $\Phi$ continuous; a
+    decreasing pair gives NaN. Differentiable in $t$, the knot times and the
+    knot values.
+
+    Args:
+        knots: The detuning knots.
+        t: Time, a 0-d array.
+    """
+    kt, kw = knots.t, knots.omega
+    dt = jnp.diff(kt)
+    cumulative = kt[0] * kw[0] + jnp.concatenate(
+        [jnp.zeros(1, dtype=kt.dtype), jnp.cumsum(0.5 * (kw[:-1] + kw[1:]) * dt)]
+    )
+    slope = jnp.where(dt > 0, jnp.diff(kw) / jnp.where(dt > 0, dt, 1.0), 0.0)
+    # piece 0 is the stretch before the first knot, piece k+1 starts at knot k;
+    # the last knot has no slope of its own
+    zero = jnp.zeros(1, dtype=kt.dtype)
+    start = jnp.concatenate([kt[:1], kt])
+    value = jnp.concatenate([cumulative[:1], cumulative])
+    rate = jnp.concatenate([kw[:1], kw])
+    curve = jnp.concatenate([zero, slope, zero])
+    i = jnp.searchsorted(kt, t, side="right")
+    tau = t - start[i]
+    phase = value[i] + tau * (rate[i] + 0.5 * curve[i] * tau)
+    # a decreasing pair of knots is not a scan: poison the whole phase
+    return phase + jnp.where(jnp.any(dt < 0), jnp.nan, 0.0)
 
 
 def nonlinear(medium: Medium) -> Callable[[Array], Array]:
-    r"""The map $\tilde A\mapsto\hat N(\tilde A)$ of a medium."""
+    r"""The map $\tilde A\mapsto\hat N(\tilde A)$ (plus the drive) of a medium."""
+    drive = medium.drive
 
-    def apply(spectrum: Array) -> Array:
+    def base(spectrum: Array) -> Array:
         return nonlinear_operator(
             spectrum,
             gamma=medium.gamma,
@@ -64,11 +118,39 @@ def nonlinear(medium: Medium) -> Callable[[Array], Array]:
             offset_omega=medium.offset_omega,
         )
 
+    if drive is None:
+        return base
+
+    def apply(spectrum: Array) -> Array:
+        return base(spectrum) + drive
+
     return apply
 
 
+def _half_propagators(medium: Medium, h: Array, t: Array | None) -> tuple[Array, Array]:
+    r"""The propagators of the two halves of a step from $t$ to $t+h$.
+
+    Equal without a scan (the autonomous $e^{\texttt{linear}\,h/2}$); with one,
+    each half carries its own exact detuning phase.
+    """
+    half = jnp.exp(medium.linear * (h / 2))
+    if medium.scan is None:
+        return half, half
+    if t is None:
+        msg = "a medium with a detuning scan needs the absolute step start t."
+        raise ValueError(msg)
+    phi = [scan_phase(medium.scan, t + f * h) for f in (0.0, 0.5, 1.0)]
+    first = jnp.exp(medium.linear * (h / 2) - 1j * (phi[1] - phi[0]))
+    second = jnp.exp(medium.linear * (h / 2) - 1j * (phi[2] - phi[1]))
+    return first, second
+
+
 def rk4ip_step_fsal(
-    spectrum: Array, h: Array, medium: Medium, n0: Array | None = None
+    spectrum: Array,
+    h: Array,
+    medium: Medium,
+    n0: Array | None = None,
+    t: Array | None = None,
 ) -> tuple[Array, Array, Array]:
     r"""One RK4IP step with its error estimate and the evaluation at the new point.
 
@@ -78,69 +160,86 @@ def rk4ip_step_fsal(
         medium: The right-hand side arrays.
         n0: $\hat N(\tilde A_n)$ when it is known (the previous step's third
             return value), which saves one evaluation; computed when ``None``.
+        t: Absolute start of the step; needed only with a detuning scan.
 
     Returns:
         $(\tilde A_{n+1},e,\hat N(\tilde A_{n+1}))$ with $e=\sum_i(b_i-\hat
         b_i)k_i=(k_4-k_5)/10$ and $k_5=h\hat N(\tilde A_{n+1})$.
     """
     nl = nonlinear(medium)
-    half = jnp.exp(medium.linear * (h / 2))
+    half, half2 = _half_propagators(medium, h, t)
     ai = half * spectrum
     k1 = half * (h * (nl(spectrum) if n0 is None else n0))
     k2 = h * nl(ai + k1 / 2)
     k3 = h * nl(ai + k2 / 2)
-    k4 = h * nl(half * (ai + k3))
-    new = half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
+    k4 = h * nl(half2 * (ai + k3))
+    new = half2 * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
     n_new = nl(new)
     return new, _ERROR_K4 * k4 + _ERROR_K5 * (h * n_new), n_new
 
 
 def rk4ip_step(
-    spectrum: Array, h: Array, medium: Medium, *, with_error: bool = False
+    spectrum: Array,
+    h: Array,
+    medium: Medium,
+    *,
+    with_error: bool = False,
+    t: Array | None = None,
 ) -> Array | tuple[Array, Array]:
     r"""One RK4IP step, optionally with the embedded error estimate.
+
+    ``t`` is the absolute start of the step, needed only with a detuning scan.
 
     Returns $\tilde A_{n+1}$, or $(\tilde A_{n+1},e)$ with
     $e=(k_4-k_5)/10$ when ``with_error``.
     """
     if with_error:
-        new, e, _ = rk4ip_step_fsal(spectrum, h, medium)
+        new, e, _ = rk4ip_step_fsal(spectrum, h, medium, t=t)
         return new, e
     nl = nonlinear(medium)
-    half = jnp.exp(medium.linear * (h / 2))
+    half, half2 = _half_propagators(medium, h, t)
     ai = half * spectrum
     k1 = half * (h * nl(spectrum))
     k2 = h * nl(ai + k1 / 2)
     k3 = h * nl(ai + k2 / 2)
-    k4 = h * nl(half * (ai + k3))
-    return half * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
+    k4 = h * nl(half2 * (ai + k3))
+    return half2 * (ai + k1 / 6 + k2 / 3 + k3 / 3) + k4 / 6
 
 
-def _split_step(spectrum: Array, h: Array, medium: Medium) -> Array:
+def _split_step(
+    spectrum: Array, h: Array, medium: Medium, t: Array | None = None
+) -> Array:
     nl = nonlinear(medium)
-    half = jnp.exp(medium.linear * (h / 2))
+    half, half2 = _half_propagators(medium, h, t)
     a = half * spectrum
     k1 = nl(a)
     k2 = nl(a + h / 2 * k1)
     k3 = nl(a + h / 2 * k2)
     k4 = nl(a + h * k3)
     a = a + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
-    return half * a
+    return half2 * a
 
 
 def split_step(
-    spectrum: Array, h: Array, medium: Medium, *, with_error: bool = False
+    spectrum: Array,
+    h: Array,
+    medium: Medium,
+    *,
+    with_error: bool = False,
+    t: Array | None = None,
 ) -> Array | tuple[Array, Array]:
     r"""One symmetric split step as two half steps, optionally with step doubling.
 
     The returned solution is the fine one (two steps of $h/2$); the estimate is
     $e=\tilde A_\mathrm{fine}-\tilde A_\mathrm{coarse}$ with the coarse solution
-    one step of $h$. The estimate scales as $h^3$.
+    one step of $h$. The estimate scales as $h^3$. ``t`` is the absolute start
+    of the step, needed only with a detuning scan.
     """
-    fine = _split_step(_split_step(spectrum, h / 2, medium), h / 2, medium)
+    t_mid = None if t is None else t + h / 2
+    fine = _split_step(_split_step(spectrum, h / 2, medium, t), h / 2, medium, t_mid)
     if not with_error:
         return fine
-    return fine, fine - _split_step(spectrum, h, medium)
+    return fine, fine - _split_step(spectrum, h, medium, t)
 
 
 METHODS = {"rk4ip": rk4ip_step, "split_step": split_step}

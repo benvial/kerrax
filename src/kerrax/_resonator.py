@@ -173,6 +173,100 @@ class Resonator:
         _check_table_band(self, grid)
         return grid
 
+    @classmethod
+    def from_coupled_mode(
+        cls,
+        params=None,
+        /,
+        *,
+        carrier_frequency: float | None = None,
+        d1: ArrayLike | None = None,
+        g0: ArrayLike | None = None,
+        intrinsic_linewidth: ArrayLike | None = None,
+        external_linewidth: ArrayLike | None = None,
+        length: ArrayLike,
+        dispersion: ArrayLike | None = None,
+        integrated_dispersion: ArrayLike | None = None,
+        raman=None,
+        shock_time: ArrayLike | None = None,
+    ) -> "Resonator":
+        r"""The resonator of coupled-mode numbers, an exact rescaling.
+
+        Every rate is in rad/s (a gfem table in $2\pi\times$ GHz is multiplied
+        by $2\pi\times10^9$). With $t_R=2\pi/D_1$:
+
+        $$n_g=\frac{ct_R}{L},\quad\beta_k=-\frac{t_RD_k}{LD_1^k},\quad
+        \gamma=\frac{g_0t_R^2}{\hbar\omega_0L},\quad\alpha=\frac{\kappa_0t_R}{L},
+        \quad\theta=\kappa_\mathrm{ex}t_R.$$
+
+        $g_0$ uses the group index: the stored energy per round trip is $t_RP$.
+        Herr's $n_0$ form is $g_0(n_g/n_0)^2$. The LLE does not depend on $L$ at
+        fixed numbers; it makes the per-length values physical. Derivatives are
+        taken at the resulting $\theta$ and $n_g$.
+
+        Args:
+            params: A :class:`~kerrax.CoupledModeParameters` supplying every
+                number (then only ``length``, ``raman`` and ``shock_time`` may
+                follow); the dispersion is its $D_\mathrm{int}$ table.
+            carrier_frequency: Pumped resonance in Hz (static).
+            d1: $D_1$ in rad/s.
+            g0: $g_0$ in rad/s; complex for two-photon loss
+                ($\mathrm{Im}\,g_0\ge0$).
+            intrinsic_linewidth: $\kappa_0$ in rad/s.
+            external_linewidth: $\kappa_\mathrm{ex}$ in rad/s.
+            length: Round-trip length $L$ in m.
+            dispersion: $(D_2,D_3,\dots)$ in rad/s: a Taylor dispersion.
+            integrated_dispersion: $D_\mathrm{int}(\mu)$ in rad/s, shape
+                ``(M,)`` with $M\ge4$, in FFT order, round-trip definition (see
+                :class:`~kerrax.CoupledModeParameters`): a table on the nodes
+                $\omega_0+\mu D_1$. Needs a concrete ``d1``.
+            raman: A Raman response, or ``None``.
+            shock_time: Self-steepening time in s, or ``None``.
+
+        Raises:
+            ValueError: both or neither of ``dispersion`` and
+                ``integrated_dispersion``, $D_\mathrm{int}(0)\ne0$,
+                $\theta\notin(0,1)$, or ``params`` with explicit numbers.
+            TypeError: a missing number, or a traced ``d1`` with a table.
+        """
+        from kerrax._coupled_mode import from_coupled_mode
+
+        return from_coupled_mode(
+            params,
+            carrier_frequency=carrier_frequency,
+            d1=d1,
+            g0=g0,
+            intrinsic_linewidth=intrinsic_linewidth,
+            external_linewidth=external_linewidth,
+            length=length,
+            dispersion=dispersion,
+            integrated_dispersion=integrated_dispersion,
+            raman=raman,
+            shock_time=shock_time,
+        )
+
+    def coupled_mode_parameters(self, grid: Grid):
+        r"""The coupled-mode numbers at the carrier of ``grid``.
+
+        The inverse of :meth:`from_coupled_mode`: the round trip through
+        ``integrated_dispersion`` is exact to rounding (about $10^{-13}$ of
+        $\max|D_\mathrm{int}|$ for a table, whose $t_R$ is the spline slope).
+
+        Args:
+            grid: The resonator's grid (``resonator.grid(n_modes)``).
+
+        Returns:
+            A :class:`~kerrax.CoupledModeParameters`; ``integrated_dispersion``
+            has the grid's $N$ values.
+
+        Raises:
+            ValueError: a grid the resonator refuses (carrier, window, or a
+                table that does not cover it).
+        """
+        from kerrax._coupled_mode import coupled_mode_parameters
+
+        return coupled_mode_parameters(self, grid)
+
 
 register_fields(Resonator, ("waveguide", "length", "coupling", "group_index"))
 
