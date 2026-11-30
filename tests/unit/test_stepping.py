@@ -427,8 +427,10 @@ def test_single_slot_blocks_equal_two_direct_steps():
         return jnp.stack([a, b])
 
     fa, fb = jax.jit(via_replay)(w), jax.jit(direct)(w)
-    # R: the same two steps, rounding of two steps: 3 x 2 eps relative (measured 0).
-    assert np.max(np.abs(fa - fb)) <= 3 * 2 * EPS * np.max(np.abs(fb))
+    # R: the same two steps, but a scan against straight-line code compiles to
+    # different op sequences; 3 x the worst measured, 11.7 eps relative (jax 0.8.3;
+    # 0 on jax 0.12.1).
+    assert np.max(np.abs(fa - fb)) <= 3 * 11.7 * EPS * np.max(np.abs(fb))
 
     def loss(f):
         return lambda w: jnp.sum(jnp.abs(f(w)) ** 2)
