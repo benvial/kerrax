@@ -31,24 +31,24 @@ def _concrete_float(name: str, value) -> float:
 class Grid:
     r"""A periodic time grid with its Fourier axis and carrier.
 
-    The grid has $N$ points over the window $T_w$, so $\Delta t=T_w/N$ (no end
-    point), with the retarded time $T_n=(n-\lfloor N/2\rfloor)\Delta t$ (the fast time
-    $\tau_n$ for a resonator) and the offset frequency
-    $\Omega_k=2\pi\,\mathrm{fftfreq}(N,\Delta t)_k$ in natural FFT order. The
-    carrier is the vacuum wavelength $\lambda_0$; use :meth:`from_frequency` to give
-    a frequency instead.
+    The grid has :math:`N` points over the window :math:`T_w`, so :math:`\Delta t=T_w/N`
+    (no end point), with the retarded time :math:`T_n=(n-\lfloor N/2\rfloor)\Delta t`
+    (the fast time :math:`\tau_n` for a resonator) and the offset frequency
+    :math:`\Omega_k=2\pi\,\mathrm{fftfreq}(N,\Delta t)_k` in natural FFT order. The
+    carrier is the vacuum wavelength :math:`\lambda_0`; use :meth:`from_frequency` to
+    give a frequency instead.
 
     A grid is static (no pytree leaves): it never carries a gradient and a new
     grid retraces a jitted function.
 
     Args:
-        n_points: Number of points $N\ge2$.
-        time_window: Window $T_w$ in s, positive.
-        carrier_wavelength: Vacuum carrier wavelength $\lambda_0$ in m, within
-            $[10^{-8},10^{-3}]$.
+        n_points: Number of points :math:`N\ge2`.
+        time_window: Window :math:`T_w` in s, positive.
+        carrier_wavelength: Vacuum carrier wavelength :math:`\lambda_0` in m, within
+            :math:`[10^{-8},10^{-3}]`.
 
     Raises:
-        ValueError: $N<2$, a non-positive or non-finite window, or a carrier
+        ValueError: :math:`N<2`, a non-positive or non-finite window, or a carrier
             wavelength outside the range above.
         TypeError: a traced (jit/grad/vmap) value.
     """
@@ -92,14 +92,14 @@ class Grid:
         r"""A grid whose carrier is given as a frequency.
 
         Args:
-            n_points: Number of points $N\ge2$.
+            n_points: Number of points :math:`N\ge2`.
             time_window: Window in s.
             carrier_frequency: Carrier frequency in Hz (for 193 THz pass
                 193e12).
 
         Raises:
             ValueError: the frequency maps to a wavelength outside
-                $[10^{-8},10^{-3}]$ m, or the other arguments are invalid.
+                :math:`[10^{-8},10^{-3}]` m, or the other arguments are invalid.
             TypeError: a traced value.
         """
         f0 = _concrete_float("carrier_frequency", carrier_frequency)
@@ -116,48 +116,48 @@ class Grid:
 
     @property
     def omega0(self) -> float:
-        r"""Carrier angular frequency $\omega_0=2\pi c/\lambda_0$ in rad/s."""
+        r"""Carrier angular frequency :math:`\omega_0=2\pi c/\lambda_0` in rad/s."""
         return 2.0 * math.pi * _C / self.carrier_wavelength
 
     @property
     def carrier_frequency(self) -> float:
-        r"""Carrier frequency $f_0=c/\lambda_0$ in Hz."""
+        r"""Carrier frequency :math:`f_0=c/\lambda_0` in Hz."""
         return _C / self.carrier_wavelength
 
     @property
     def dt(self) -> float:
-        r"""Time step $\Delta t=T_w/N$ in s."""
+        r"""Time step :math:`\Delta t=T_w/N` in s."""
         return self.time_window / self.n_points
 
     @property
     def time(self) -> np.ndarray:
-        r"""Retarded time $T_n$ (fast time $\tau_n$ for a resonator) in s.
+        r"""Retarded time :math:`T_n` (fast time :math:`\tau_n` for a resonator) in s.
 
-        Increasing, shape ``(N,)``: $T_n=(n-\lfloor N/2\rfloor)\Delta t$.
+        Increasing, shape ``(N,)``: :math:`T_n=(n-\lfloor N/2\rfloor)\Delta t`.
         """
         n = self.n_points
         return (np.arange(n) - n // 2) * self.dt
 
     @property
     def offset_omega(self) -> np.ndarray:
-        r"""Offset angular frequency $\Omega_k$ in rad/s, natural FFT order."""
+        r"""Offset angular frequency :math:`\Omega_k` in rad/s, natural FFT order."""
         return 2.0 * np.pi * np.fft.fftfreq(self.n_points, self.dt)
 
     @property
     def omega(self) -> np.ndarray:
-        r"""Angular frequency $\omega_0+\Omega_k$ in rad/s, natural FFT order."""
+        r"""Angular frequency :math:`\omega_0+\Omega_k` in rad/s, natural FFT order."""
         return self.omega0 + self.offset_omega
 
     @property
     def frequency(self) -> np.ndarray:
-        r"""Frequency $(\omega_0+\Omega_k)/2\pi$ in Hz, natural FFT order."""
+        r"""Frequency :math:`(\omega_0+\Omega_k)/2\pi` in Hz, natural FFT order."""
         return self.omega / (2.0 * np.pi)
 
     @property
     def wavelength(self) -> np.ndarray:
-        r"""Vacuum wavelength $2\pi c/(\omega_0+\Omega_k)$ in m.
+        r"""Vacuum wavelength :math:`2\pi c/(\omega_0+\Omega_k)` in m.
 
-        NaN where $\omega_0+\Omega_k\le0$.
+        NaN where :math:`\omega_0+\Omega_k\le0`.
         """
         om = self.omega
         out = np.full_like(om, np.nan)
@@ -168,11 +168,12 @@ class Grid:
     def to_spectrum(self, envelope: ArrayLike) -> jax.Array:
         r"""The spectrum of an envelope, in natural FFT order.
 
-        $\tilde A(\Omega_k)=N\Delta t\,\mathrm{ifft}(A)_k\,e^{i\Omega_kT_0}$
+        :math:`\tilde A(\Omega_k)=N\Delta t\,\mathrm{ifft}(A)_k\,e^{i\Omega_kT_0}`
         approximates the continuous transform
-        $\int A(T)e^{i\Omega T}\,\mathrm{d}T$ in $\sqrt{\mathrm{W}}\,$s, with
-        $T_0$ the first time sample (the phase factor accounts for the centred
-        grid). Applied on the last axis; the result is in natural FFT order.
+        :math:`\int A(T)e^{i\Omega T}\,\mathrm{d}T` in
+        :math:`\sqrt{\mathrm{W}}\,\mathrm{s}`, with :math:`T_0` the first time sample
+        (the phase factor accounts for the centred grid). Applied on the last axis; the
+        result is in natural FFT order.
         """
         a = jnp.asarray(envelope, dtype=jnp.complex128)
         n = self.n_points

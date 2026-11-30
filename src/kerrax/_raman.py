@@ -1,9 +1,9 @@
-r"""Raman responses $\tilde H_R(\Omega)=\int h_R(t)e^{+i\Omega t}\,\mathrm{d}t$.
+r"""Raman responses :math:`\tilde H_R(\Omega)=\int h_R(t)e^{+i\Omega t}\,\mathrm{d}t`.
 
 Closed forms are evaluated at the grid frequencies (exact on the periodic grid
-up to a wrap-around $\sim e^{-T_w/\tau_2}$, differentiable in the times); the
-sampled path puts $t=0$ at index 0, uses trapezoid weights and normalises by
-its own $\tilde H(0)$.
+up to a wrap-around :math:`\sim e^{-T_w/\tau_2}`, differentiable in the times); the
+sampled path puts :math:`t=0` at index 0, uses trapezoid weights and normalises by
+its own :math:`\tilde H(0)`.
 """
 
 import dataclasses
@@ -40,13 +40,13 @@ def _as_float64(obj, *names: str) -> None:
 
 @dataclass(frozen=True, kw_only=True)
 class RamanResponse(ABC):
-    r"""A Raman response: the shape $\tilde H_R$ and its fraction $f_R$.
+    r"""A Raman response: the shape :math:`\tilde H_R` and its fraction :math:`f_R`.
 
     Subclass as a frozen dataclass and register it with
     ``jax.tree_util.register_dataclass`` to supply your own response.
 
     Args:
-        fraction: Raman fraction $f_R$ of $\mathrm{Re}\,\gamma$ (a leaf, so
+        fraction: Raman fraction :math:`f_R` of :math:`\mathrm{Re}\,\gamma` (a leaf, so
             gradients reach it).
     """
 
@@ -61,12 +61,15 @@ class RamanResponse(ABC):
 
     @abstractmethod
     def transfer_function(self, grid: Grid) -> Array:
-        r"""$\tilde H_R(\Omega_k)$, shape ``(N,)``, natural order, $\tilde H_R(0)=1$."""
+        r""":math:`\tilde H_R(\Omega_k)`, shape ``(N,)``, natural order.
+
+        It is normalised to :math:`\tilde H_R(0)=1`.
+        """
 
     @property
     @abstractmethod
     def raman_time(self):
-        r"""$T_R=f_R\,\partial_\Omega\mathrm{Im}\,\tilde H_R|_0$ in s."""
+        r""":math:`T_R=f_R\,\partial_\Omega\mathrm{Im}\,\tilde H_R|_0` in s."""
 
     @property
     @abstractmethod
@@ -85,7 +88,7 @@ def _damped_moment(tau1, tau2):
 
 @dataclass(frozen=True, kw_only=True)
 class DampedOscillator(RamanResponse):
-    r"""$h_R=\tau_1(\tau_1^{-2}+\tau_2^{-2})e^{-t/\tau_2}\sin(t/\tau_1)$.
+    r""":math:`h_R=\tau_1(\tau_1^{-2}+\tau_2^{-2})e^{-t/\tau_2}\sin(t/\tau_1)`.
 
     The defaults are Blow-Wood silica; silicon is
     ``DampedOscillator(tau1=10.20e-15, tau2=3.032e-12, fraction=...)``.
@@ -121,9 +124,9 @@ class DampedOscillator(RamanResponse):
 
 @dataclass(frozen=True, kw_only=True)
 class LinAgrawal(RamanResponse):
-    r"""Lin-Agrawal silica: $h_R=(1-f_b)h_a+f_bh_b$ with a Boson-peak term.
+    r"""Lin-Agrawal silica: :math:`h_R=(1-f_b)h_a+f_bh_b` with a Boson-peak term.
 
-    $\tilde H_b=(1-2i\Omega\tau_b)/(1-i\Omega\tau_b)^2$ and $h_a$ the damped
+    :math:`\tilde H_b=(1-2i\Omega\tau_b)/(1-i\Omega\tau_b)^2` and :math:`h_a` the damped
     oscillator.
     """
 
@@ -222,7 +225,7 @@ _HC_L = np.pi * _C_CM * _HC_LORENTZ
 
 
 def _hc_raw(t: np.ndarray) -> np.ndarray:
-    r"""Unnormalised 13-mode response at times $t\ge0$."""
+    r"""Unnormalised 13-mode response at times :math:`t\ge0`."""
     t = np.asarray(t, dtype=float)[..., None]
     terms = _HC_AMP * np.exp(-_HC_L * t - _HC_G**2 * t**2 / 4.0) * np.sin(_HC_W * t)
     return terms.sum(axis=-1)
@@ -230,11 +233,13 @@ def _hc_raw(t: np.ndarray) -> np.ndarray:
 
 @functools.cache
 def _hc_first_moment() -> float:
-    r"""$\int t\,h_R\,\mathrm{d}t$ for the normalised response, by a fine trapezoid.
+    r""":math:`\int t\,h_R\,\mathrm{d}t` for the normalised response.
+
+    It is computed by a fine trapezoid.
 
     The step (0.1 fs) resolves the fastest mode (27 fs period) to
-    $\sim10^{-5}$ and the window (10 ps) covers the Gaussian factor of every
-    mode to $e^{-30}$.
+    :math:`\sim10^{-5}` and the window (10 ps) covers the Gaussian factor of every
+    mode to :math:`e^{-30}`.
     """
     t = np.arange(0, 10e-12, 0.1e-15)
     h = _hc_raw(t)
@@ -242,7 +247,10 @@ def _hc_first_moment() -> float:
 
 
 def _sampled_transfer(h: Array, grid: Grid) -> Array:
-    r"""Trapezoid-weighted transform of samples at $t_n=n\Delta t$, self-normalised."""
+    r"""Trapezoid-weighted transform of samples at :math:`t_n=n\Delta t`.
+
+    The result is self-normalised.
+    """
     n = grid.n_points
     w = jnp.ones(n).at[0].set(0.5)
     # $\Delta t\sum_n w_n h_n e^{+i\Omega_k t_n}$ is $N\Delta t\,\mathrm{ifft}(w h)$.
@@ -254,8 +262,8 @@ def _sampled_transfer(h: Array, grid: Grid) -> Array:
 class HollenbeckCantrell(RamanResponse):
     r"""The 13-mode intermediate-broadening silica response.
 
-    Evaluated by the sampled path on the grid's $\Delta t$. The default
-    $f_R=0.18$ is Luna's choice (gnlse-python uses 0.2); the paper's own value
+    Evaluated by the sampled path on the grid's :math:`\Delta t`. The default
+    :math:`f_R=0.18` is Luna's choice (gnlse-python uses 0.2); the paper's own value
     is unconfirmed.
     """
 
@@ -282,12 +290,12 @@ class HollenbeckCantrell(RamanResponse):
 
 @dataclass(frozen=True, kw_only=True)
 class SampledRaman(RamanResponse):
-    r"""A user response $h_R(n\Delta t)$, $n=0\dots N-1$.
+    r"""A user response :math:`h_R(n\Delta t)`, :math:`n=0\dots N-1`.
 
     Args:
-        samples: The samples, length $N$ of the grid; self-normalised.
+        samples: The samples, length :math:`N` of the grid; self-normalised.
         dt: Sample spacing in s (static); must match ``grid.dt``.
-        fraction: Raman fraction $f_R$.
+        fraction: Raman fraction :math:`f_R`.
     """
 
     samples: Array
@@ -336,7 +344,7 @@ register_fields(SampledRaman, ("fraction", "samples"))
 
 
 def check_raman_window(response: RamanResponse, grid: Grid) -> None:
-    r"""Warn when $T_w<10\,\tau_\mathrm{decay}$ (wrap-around $>e^{-10}$).
+    r"""Warn when :math:`T_w<10\,\tau_\mathrm{decay}` (wrap-around :math:`>e^{-10}`).
 
     Skipped when the decay time is unknown or traced.
     """

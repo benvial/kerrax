@@ -15,19 +15,19 @@ def _re(x) -> Array:
 
 
 def dispersion_length(*, beta2: ArrayLike, t0: ArrayLike) -> Array:
-    r"""Dispersion length $L_D=T_0^2/|\beta_2|$ in m."""
+    r"""Dispersion length :math:`L_D=T_0^2/|\beta_2|` in m."""
     return _f(t0) ** 2 / jnp.abs(_f(beta2))
 
 
 def nonlinear_length(*, gamma: ArrayLike, peak_power: ArrayLike) -> Array:
-    r"""Nonlinear length $L_\mathrm{NL}=1/(\mathrm{Re}\,\gamma\,P_0)$ in m."""
+    r"""Nonlinear length :math:`L_\mathrm{NL}=1/(\mathrm{Re}\,\gamma\,P_0)` in m."""
     return 1.0 / (_re(gamma) * _f(peak_power))
 
 
 def soliton_order(
     *, beta2: ArrayLike, gamma: ArrayLike, peak_power: ArrayLike, t0: ArrayLike
 ) -> Array:
-    r"""Soliton order $N=\sqrt{L_D/L_\mathrm{NL}}$."""
+    r"""Soliton order :math:`N=\sqrt{L_D/L_\mathrm{NL}}`."""
     ld = dispersion_length(beta2=beta2, t0=t0)
     lnl = nonlinear_length(gamma=gamma, peak_power=peak_power)
     return jnp.sqrt(ld / lnl)
@@ -36,12 +36,12 @@ def soliton_order(
 def soliton_peak_power(
     *, beta2: ArrayLike, gamma: ArrayLike, t0: ArrayLike, order: ArrayLike = 1
 ) -> Array:
-    r"""Peak power in W of a soliton of order $N$.
+    r"""Peak power in W of a soliton of order :math:`N`.
 
-    $P_0=N^2|\beta_2|/(\mathrm{Re}\,\gamma\,T_0^2)$.
+    :math:`P_0=N^2|\beta_2|/(\mathrm{Re}\,\gamma\,T_0^2)`.
 
     Raises:
-        ValueError: $\beta_2\ge0$ (checked when concrete): bright solitons need
+        ValueError: :math:`\beta_2\ge0` (checked when concrete): bright solitons need
             anomalous dispersion.
     """
     b2 = _f(beta2)
@@ -54,5 +54,5 @@ def soliton_peak_power(
 
 
 def soliton_period(*, beta2: ArrayLike, t0: ArrayLike) -> Array:
-    r"""Soliton period $z_0=\frac{\pi}{2}L_D$ in m."""
+    r"""Soliton period :math:`z_0=\frac{\pi}{2}L_D` in m."""
     return 0.5 * jnp.pi * dispersion_length(beta2=beta2, t0=t0)

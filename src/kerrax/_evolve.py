@@ -32,12 +32,12 @@ from kerrax._stepping import (
 
 
 def _lle_medium(params: tuple[Resonator, Pump], grid: Grid) -> Medium:
-    r"""The LLE as a medium in 1/s: the round-trip equation divided by $t_R$.
+    r"""The LLE as a medium in 1/s: the round-trip equation divided by :math:`t_R`.
 
-    $\partial_t\tilde E=\texttt{linear}\,\tilde E+\hat N(\tilde E)+\texttt{drive}$
-    with $\texttt{linear}=(L\hat D-\theta/2)/t_R-i(\omega_0-\omega_p)+
-    i(1-T_w/t_R)\Omega$, $\gamma\to\gamma L/t_R$ and
-    $\texttt{drive}=\sqrt{\theta P}/t_R$ on mode 0. A scalar detuning is folded
+    :math:`\partial_t\tilde E=\texttt{linear}\,\tilde E+\hat N(\tilde E)+\texttt{drive}`
+    with :math:`\texttt{linear}=(L\hat D-\theta/2)/t_R-i(\omega_0-\omega_p)+
+    i(1-T_w/t_R)\Omega`, :math:`\gamma\to\gamma L/t_R` and
+    :math:`\texttt{drive}=\sqrt{\theta P}/t_R` on mode 0. A scalar detuning is folded
     into ``linear``; a scan travels as knots and is integrated exactly.
     """
     resonator, pump = params
@@ -70,14 +70,14 @@ class EvolutionResult(LineObservables):
 
     Attributes:
         t: Snapshot times in s, ``(m,)``.
-        field: $E(t_j,T_n)$ in $\sqrt{\mathrm W}$, ``(m, N)`` complex128.
+        field: :math:`E(t_j,T_n)` in :math:`\sqrt{\mathrm W}`, ``(m, N)`` complex128.
         grid: The grid it was computed on.
         resonator: The resonator.
         pump: The pump.
         schedule: The accepted steps (replayable).
         success: 0-d bool, ``False`` if the step budget ran out
             (``throw=False`` only; otherwise it raises).
-        dispersion_band: $(\omega_\min,\omega_\max)$ in rad/s, the intersection
+        dispersion_band: :math:`(\omega_\min,\omega_\max)` in rad/s, the intersection
             of the bands of the tabulated dispersion and loss, or ``None``
             when neither is tabulated.
 
@@ -121,7 +121,7 @@ class EvolutionResult(LineObservables):
 
     @property
     def detuning(self) -> Array:
-        r"""The detuning $\omega_0-\omega_p$ in rad/s at each snapshot, ``(m,)``.
+        r"""The detuning :math:`\omega_0-\omega_p` in rad/s at each snapshot, ``(m,)``.
 
         At a jump of a scan (a repeated knot time) a snapshot on the knot reports
         the value after the jump, the one the run integrates from there.
@@ -133,10 +133,11 @@ class EvolutionResult(LineObservables):
 
     @property
     def energy_outside_band(self) -> Array | None:
-        r"""Fraction of the intracavity power at $\omega_\mu$ outside the table band.
+        r"""Fraction of the intracavity power outside the table band.
 
-        ``(m,)``, or ``None`` without a table. A table is continued by its edge
-        slope outside its band, so this is the validity signal of a run.
+        The power is at :math:`\omega_\mu`. ``(m,)``, or ``None`` without a table. A
+        table is continued by its edge slope outside its band, so this is the validity
+        signal of a run.
         """
         if self.dispersion_band is None:
             return None
@@ -169,9 +170,11 @@ def evolve(
     Solves the round-trip mean-field Lugiato-Lefever equation of
     :mod:`kerrax.conventions`,
 
-    $$t_R\partial_t\tilde E_\mu=\Big[-\tfrac\theta2-i\delta_0+L\hat D(\Omega_\mu)
-    +i(t_R-T_w)\Omega_\mu\Big]\tilde E_\mu+L\hat N_\mu(\tilde E)
-    +\sqrt{\theta P}\,\delta_{\mu0},$$
+    .. math::
+
+        t_R\partial_t\tilde E_\mu=\Big[-\tfrac\theta2-i\delta_0+L\hat D(\Omega_\mu)
+        +i(t_R-T_w)\Omega_\mu\Big]\tilde E_\mu+L\hat N_\mu(\tilde E)
+        +\sqrt{\theta P}\,\delta_{\mu0},
 
     with the same adaptive or replayed steps as :func:`propagate`. A scalar
     detuning is constant; a :class:`~kerrax.DetuningScan` varies piecewise
@@ -183,20 +186,20 @@ def evolve(
     **Step budget.** ``options.max_steps`` bounds the accepted steps of one
     segment between two values of ``t``. Keep the segment length in photon
     lifetimes times the steps per lifetime below it. At ``rtol=1e-6`` a flat
-    state takes 10 to 25 steps per lifetime, a soliton about $14.5\zeta_0$, and
+    state takes 10 to 25 steps per lifetime, a soliton about :math:`14.5\zeta_0`, and
     spatiotemporal chaos up to 140. Under ``vmap`` every batch member runs the
     slowest member's steps: size ``max_steps`` two to four times the expected
     count. Resolve a scan trace by passing dense ``t``; each snapshot clips at
     most one step.
 
     The error control sees the pump as well as the Kerr term, so a cold cavity
-    ($\gamma=0$) or a weak field far below threshold is stepped to the
-    tolerance too. There the global error goes as $\mathrm{rtol}^{4/5}$, about
-    $0.15\,\mathrm{rtol}^{4/5}$ over ten lifetimes.
+    (:math:`\gamma=0`) or a weak field far below threshold is stepped to the
+    tolerance too. There the global error goes as :math:`\mathrm{rtol}^{4/5}`, about
+    :math:`0.15\,\mathrm{rtol}^{4/5}` over ten lifetimes.
 
     **Gradients.** Differentiation replays the frozen schedule and is exact for
     the discrete trajectory. Through chaotic dynamics it grows as
-    $e^{0.42\kappa t}$ and carries no design information beyond about ten
+    :math:`e^{0.42\kappa t}` and carries no design information beyond about ten
     lifetimes: use :func:`steady_state`, which differentiates implicitly, for
     the gradient of a steady comb. The initial field is data (a noise seed has
     no gradient).
@@ -204,12 +207,12 @@ def evolve(
     **Model limit.** The pump-offset drift (the pump is not at the resonance, so
     a localised state would drift against the pump phase) is absent from the
     equation, here and in :func:`steady_state`; it moves a soliton by a fraction
-    of the window over $10^4$ lifetimes at the largest detunings and leaves
+    of the window over :math:`10^4` lifetimes at the largest detunings and leaves
     comb powers unchanged. There is no initial time: ``t=0`` is the input field
     and scan knots share that origin; to chain runs shift the knots.
 
     Args:
-        field: The intracavity field $E(0,T_n)$ in $\sqrt{\mathrm W}$,
+        field: The intracavity field :math:`E(0,T_n)` in :math:`\sqrt{\mathrm W}`,
             ``(N,)``.
         resonator: The resonator.
         grid: Its grid; build it with ``resonator.grid(n_modes)``.
@@ -227,7 +230,7 @@ def evolve(
     Raises:
         RuntimeError: double precision was switched off after import.
         ValueError: a field of the wrong shape, bad ``t``, a grid window that
-            differs from the round-trip time by $1/N$ or more, a table
+            differs from the round-trip time by :math:`1/N` or more, a table
             dispersion that does not cover the grid, a schedule whose method or
             shape does not match, or (concrete) a schedule that does not
             cover its segments, such as the truncated schedule of a failed run.

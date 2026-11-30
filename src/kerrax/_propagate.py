@@ -65,12 +65,12 @@ class SolverOptions:
             estimate) or ``"split_step"`` (symmetric second-order split step
             with an RK4 nonlinear substep, error by step doubling).
         rtol: Relative tolerance of the per-step local error, measured against
-            the field's $\ell^2$ norm.
-        atol: Absolute floor of the same norm, in $\sqrt{\mathrm W}$.
+            the field's :math:`\ell^2` norm.
+        atol: Absolute floor of the same norm, in :math:`\sqrt{\mathrm W}`.
         max_steps: Accepted-step slots per segment between two positions
             (``z`` or ``t``). It is the replay's static shape and sets the reverse
-            memory: about $(m+\mathtt{max\_steps})N$ complex numbers for $m$
-            snapshots on $N$ points.
+            memory: about :math:`(m+\mathtt{max\_steps})N` complex numbers for :math:`m`
+            snapshots on :math:`N` points.
         throw: Raise when the step budget is exhausted (``True``), or return
             NaN snapshots from the failing segment on (``False``).
 
@@ -121,15 +121,15 @@ register_fields(SolverOptions, ())
 class StepSchedule:
     r"""The accepted steps of a run, as fractions of its segments.
 
-    Slot $k$ of segment $j$ is a step of length $h=s_{jk}(z_j-z_{j-1})$ with
-    $z_{-1}=0$, where the positions (``z`` or ``t``) are those of
-    :func:`propagate` and :func:`evolve`; zero entries are padding. A schedule
-    can be passed back to :func:`propagate` or :func:`evolve` to replay it:
+    Slot :math:`k` of segment :math:`j` is a step of length
+    :math:`h=s_{jk}(z_j-z_{j-1})` with :math:`z_{-1}=0`, where the positions (``z`` or
+    ``t``) are those of :func:`propagate` and :func:`evolve`; zero entries are padding.
+    A schedule can be passed back to :func:`propagate` or :func:`evolve` to replay it:
     tolerances are then ignored and the result is the exact discrete scheme on
     that schedule, which is what a gradient or a batch sharing one plan wants.
 
     Args:
-        fractions: $s_{jk}\in[0,1]$, shape ``(m, max_steps)``.
+        fractions: :math:`s_{jk}\in[0,1]`, shape ``(m, max_steps)``.
         accepted: Accepted steps per segment, shape ``(m,)``.
         rejected: Rejected trial steps per segment, shape ``(m,)``.
         method: The scheme the fractions belong to.
@@ -182,12 +182,12 @@ class PropagationResult:
 
     Attributes:
         z: Snapshot positions in m, ``(m,)``.
-        envelope: $A(z_j,T_n)$ in $\sqrt{\mathrm W}$, ``(m, N)`` complex128.
+        envelope: :math:`A(z_j,T_n)` in :math:`\sqrt{\mathrm W}`, ``(m, N)`` complex128.
         grid: The grid it was computed on.
         schedule: The accepted steps (replayable).
         success: 0-d bool, ``False`` if the step budget ran out
             (``throw=False`` only; otherwise it raises).
-        dispersion_band: $(\omega_\min,\omega_\max)$ in rad/s, the
+        dispersion_band: :math:`(\omega_\min,\omega_\max)` in rad/s, the
             intersection of the bands of the tabulated dispersion and loss, or
             ``None`` when neither is tabulated.
     """
@@ -220,22 +220,25 @@ class PropagationResult:
 
     @property
     def spectrum(self) -> Array:
-        r"""$\tilde A(\Omega_k)$ in $\sqrt{\mathrm W}\,$s, natural FFT order."""
+        r""":math:`\tilde A(\Omega_k)`, natural FFT order.
+
+        Its unit is :math:`\sqrt{\mathrm W}\,\mathrm{s}`.
+        """
         return self.grid.to_spectrum(self.envelope)
 
     @property
     def power(self) -> Array:
-        r"""$|A|^2$ in W, ``(m, N)``."""
+        r""":math:`|A|^2` in W, ``(m, N)``."""
         return jnp.abs(self.envelope) ** 2
 
     @property
     def energy(self) -> Array:
-        r"""$\sum_n|A_n|^2\Delta t$ in J, ``(m,)``."""
+        r""":math:`\sum_n|A_n|^2\Delta t` in J, ``(m,)``."""
         return jnp.sum(self.power, axis=-1) * self.grid.dt
 
     @property
     def energy_spectral_density(self) -> Array:
-        r"""$|\tilde A|^2$ in J/Hz, ``(m, N)``."""
+        r""":math:`|\tilde A|^2` in J/Hz, ``(m, N)``."""
         return jnp.abs(self.spectrum) ** 2
 
     @property
@@ -245,7 +248,7 @@ class PropagationResult:
 
     @property
     def energy_outside_band(self) -> Array | None:
-        r"""Fraction of the energy at $\omega_k$ outside the tabulated band.
+        r"""Fraction of the energy at :math:`\omega_k` outside the tabulated band.
 
         ``(m,)``, or ``None`` without a table. A table is continued by its
         edge slope outside its band, so this is the validity signal of a run.
@@ -340,11 +343,11 @@ def propagate(
 ) -> PropagationResult:
     r"""Propagate an envelope along a waveguide and return snapshots.
 
-    Solves $\partial_zA=\hat DA+\hat N(A)$ in the frame moving at the group
+    Solves :math:`\partial_zA=\hat DA+\hat N(A)` in the frame moving at the group
     delay of the carrier, with the conventions of :mod:`kerrax.conventions`.
 
     Args:
-        envelope: Input $A(0,T_n)$ in $\sqrt{\mathrm W}$, shape ``(N,)``.
+        envelope: Input :math:`A(0,T_n)` in :math:`\sqrt{\mathrm W}`, shape ``(N,)``.
         waveguide: The waveguide.
         grid: The grid; its carrier must match the waveguide's.
         z: Snapshot positions in m, a scalar or a nondecreasing 1-D array;
@@ -361,7 +364,7 @@ def propagate(
         RuntimeError: double precision was switched off after import.
         ValueError: bad envelope shape, bad ``z``, or a schedule whose method
             or shape does not match, or (concrete ``schedule`` and ``z``) a
-            schedule whose fractions of a segment do not lie in $[0,1]$ and sum
+            schedule whose fractions of a segment do not lie in :math:`[0,1]` and sum
             to one, such as the truncated schedule of a failed run.
         PropagationError: the planner failed (``throw=True``): step budget
             exhausted, step floor reached, non-finite error estimate, or a

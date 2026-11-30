@@ -33,27 +33,29 @@ class CoupledModeParameters:
     All rates are in rad/s, like :attr:`kerrax.Grid.omega0`. The integrated
     dispersion is the round-trip one, the quantity the LLE contains:
 
-    $$D_\mathrm{int}(\mu)=-\frac{L}{t_R}\big[\beta(\omega_0+\mu D_1)-\beta(\omega_0)
-    -\beta_1\mu D_1\big],\qquad D_1=\frac{2\pi}{t_R},$$
+    .. math::
 
-    evaluated at $\omega_0+\mu D_1$, not at $\Omega_\mu=2\pi\mu/T_w$, so it is a
-    property of the device and does not depend on the window. It equals the
-    resonance form $\omega_\mu-\omega_0-D_1\mu$ only to first order in
-    $\beta_2\Omega/\beta_1$: a measured $D_\mathrm{int}$ passed to
+        D_\mathrm{int}(\mu)=-\frac{L}{t_R}\big[\beta(\omega_0+\mu D_1)-\beta(\omega_0)
+        -\beta_1\mu D_1\big],\qquad D_1=\frac{2\pi}{t_R},
+
+    evaluated at :math:`\omega_0+\mu D_1`, not at :math:`\Omega_\mu=2\pi\mu/T_w`, so it
+    is a property of the device and does not depend on the window. It equals the
+    resonance form :math:`\omega_\mu-\omega_0-D_1\mu` only to first order in
+    :math:`\beta_2\Omega/\beta_1`: a measured :math:`D_\mathrm{int}` passed to
     :meth:`kerrax.Resonator.from_coupled_mode` is taken as the round-trip one.
 
     Args:
-        carrier_frequency: Pumped resonance $\omega_0/2\pi$ in Hz (static).
-        round_trip_time: $t_R$ in s.
-        d1: $D_1=2\pi/t_R$ in rad/s.
-        d2: $D_2=-L\beta_2D_1^2/t_R$ in rad/s ($>0$ anomalous).
-        integrated_dispersion: $D_\mathrm{int}(\mu)$ in rad/s, shape ``(N,)``
+        carrier_frequency: Pumped resonance :math:`\omega_0/2\pi` in Hz (static).
+        round_trip_time: :math:`t_R` in s.
+        d1: :math:`D_1=2\pi/t_R` in rad/s.
+        d2: :math:`D_2=-L\beta_2D_1^2/t_R` in rad/s (:math:`>0` anomalous).
+        integrated_dispersion: :math:`D_\mathrm{int}(\mu)` in rad/s, shape ``(N,)``
             in FFT order (see :attr:`mode_index`).
-        g0: Kerr shift per photon $g_0=\hbar\omega_0\gamma L/t_R^2$ in rad/s,
-            complex when $\gamma$ is (the imaginary part is two-photon loss).
-        linewidth: Loaded linewidth $\kappa=\kappa_0+\kappa_\mathrm{ex}$ in rad/s.
-        intrinsic_linewidth: $\kappa_0=\alpha(\omega_0)L/t_R$ in rad/s.
-        external_linewidth: $\kappa_\mathrm{ex}=\theta/t_R$ in rad/s.
+        g0: Kerr shift per photon :math:`g_0=\hbar\omega_0\gamma L/t_R^2` in rad/s,
+            complex when :math:`\gamma` is (the imaginary part is two-photon loss).
+        linewidth: Loaded linewidth :math:`\kappa=\kappa_0+\kappa_\mathrm{ex}` in rad/s.
+        intrinsic_linewidth: :math:`\kappa_0=\alpha(\omega_0)L/t_R` in rad/s.
+        external_linewidth: :math:`\kappa_\mathrm{ex}=\theta/t_R` in rad/s.
     """
 
     carrier_frequency: float
@@ -72,21 +74,21 @@ class CoupledModeParameters:
 
     @property
     def free_spectral_range(self) -> Array:
-        r"""$D_1/2\pi=1/t_R$ in Hz."""
+        r""":math:`D_1/2\pi=1/t_R` in Hz."""
         return self.d1 / (2 * math.pi)
 
     @property
     def mode_index(self) -> np.ndarray:
-        r"""The mode numbers $\mu$ of :attr:`integrated_dispersion`, FFT order."""
+        r"""The mode numbers :math:`\mu` of :attr:`integrated_dispersion`, FFT order."""
         n = self.integrated_dispersion.shape[-1]
         return np.rint(np.fft.fftfreq(n, 1.0 / n)).astype(np.int64)
 
     @property
     def threshold_power(self) -> Array:
-        r"""$P_\mathrm{th}=\kappa^2\hbar\omega_0/(8\eta\,\mathrm{Re}\,g_0)$ in W.
+        r""":math:`P_\mathrm{th}=\kappa^2\hbar\omega_0/(8\eta\,\mathrm{Re}\,g_0)` in W.
 
-        With $\eta=\kappa_\mathrm{ex}/\kappa$; equal to
-        $\alpha_\mathrm{tot}^3/(\mathrm{Re}\,\gamma L\theta)$.
+        With :math:`\eta=\kappa_\mathrm{ex}/\kappa`; equal to
+        :math:`\alpha_\mathrm{tot}^3/(\mathrm{Re}\,\gamma L\theta)`.
         """
         eta = self.external_linewidth / self.linewidth
         omega0 = 2 * math.pi * self.carrier_frequency
@@ -192,7 +194,10 @@ def _resolve_numbers(params, numbers: dict, dispersion, integrated_dispersion):
 
 
 def _table_dispersion(dint_in, d1_value, omega0, tr, length) -> Tabulated:
-    r"""$\beta$ on the nodes $\omega_0+\mu D_1$ from the table $D_\mathrm{int}$."""
+    r""":math:`\beta` on the nodes :math:`\omega_0+\mu D_1`.
+
+    The values come from the table :math:`D_\mathrm{int}`.
+    """
     if math.isnan(d1_value):
         raise TypeError(
             "an integrated_dispersion table sits on the nodes omega_0 + mu "

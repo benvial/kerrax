@@ -22,9 +22,9 @@ def _knot_system(x: np.ndarray):
     r"""Static tridiagonal matrix of the second derivatives at interior knots.
 
     With the not-a-knot ends the second derivatives at the two end knots are
-    linear in their neighbours ($m_0$ from $m_1,m_2$ and $m_{M-1}$ from
-    $m_{M-2},m_{M-3}$, continuity of the third derivative), so eliminating them
-    leaves a tridiagonal system of size $M-2$ in $m_1,\dots,m_{M-2}$.
+    linear in their neighbours (:math:`m_0` from :math:`m_1,m_2` and :math:`m_{M-1}`
+    from :math:`m_{M-2},m_{M-3}`, continuity of the third derivative), so eliminating
+    them leaves a tridiagonal system of size :math:`M-2` in :math:`m_1,\dots,m_{M-2}`.
     """
     h = np.diff(x)
     lower = h[:-1].copy()  # row $i$ couples $m_{i-1}$ with $h_{i-1}$
@@ -43,7 +43,10 @@ def _knot_system(x: np.ndarray):
 
 
 def _second_derivatives(x: np.ndarray, y: Array) -> Array:
-    """Second derivatives $m_k$ at the knots of the not-a-knot spline of real ``y``."""
+    """Second derivatives :math:`m_k` at the knots of the not-a-knot spline.
+
+    The data ``y`` is real.
+    """
     h, lower, diag, upper = _knot_system(x)
     d = jnp.diff(y) / h
     rhs = 6.0 * jnp.diff(d)
@@ -85,14 +88,14 @@ def _spline_real(x: np.ndarray, y: Array, xq, outside: str, order: int) -> Array
 
 @dataclass(frozen=True, eq=False)
 class Tabulated:
-    r"""A function of absolute angular frequency known on $M\ge4$ samples.
+    r"""A function of absolute angular frequency known on :math:`M\ge4` samples.
 
-    Inside $[\omega_\min,\omega_\max]$ it is the cubic spline with not-a-knot
+    Inside :math:`[\omega_\min,\omega_\max]` it is the cubic spline with not-a-knot
     ends (the default interpolant of ``scipy.interpolate.CubicSpline``),
-    solved in $O(M)$ operations; the knots are static, so the spline is a
+    solved in :math:`O(M)` operations; the knots are static, so the spline is a
     fixed linear map of the samples and differentiable with respect to them.
     A linear interpolant is not offered: its second derivative, which is
-    $\beta_2$, would vanish.
+    :math:`\beta_2`, would vanish.
 
     Outside the band, see :meth:`__call__`.
 
@@ -103,7 +106,7 @@ class Tabulated:
             (complex only where a field documents it, such as ``gamma``).
 
     Raises:
-        ValueError: $M<4$, a non-finite or repeated frequency, or a shape
+        ValueError: :math:`M<4`, a non-finite or repeated frequency, or a shape
             mismatch.
         TypeError: a traced ``omega``.
     """
@@ -145,7 +148,10 @@ class Tabulated:
 
     @classmethod
     def from_wavelength(cls, wavelength: ArrayLike, values: ArrayLike) -> "Tabulated":
-        r"""A table on vacuum wavelengths in m ($\omega=2\pi c/\lambda$, any order)."""
+        r"""A table on vacuum wavelengths in m, in any order.
+
+        The angular frequency is :math:`\omega=2\pi c/\lambda`.
+        """
         lam = np.asarray(wavelength, dtype=np.float64)
         if not np.all(lam > 0):
             raise ValueError("wavelengths must be positive (metres).")
@@ -166,7 +172,7 @@ class Tabulated:
 
     @property
     def band(self) -> tuple[float, float]:
-        r"""The sampled band $(\omega_\min,\omega_\max)$ in rad/s."""
+        r"""The sampled band :math:`(\omega_\min,\omega_\max)` in rad/s."""
         return float(self.omega[0]), float(self.omega[-1])
 
     def __call__(
@@ -175,7 +181,7 @@ class Tabulated:
         r"""The spline at angular frequencies ``omega`` (rad/s), same shape.
 
         Outside the band, ``outside="linear"`` continues the value with the
-        edge slope ($C^1$, the rule for a propagation constant: no dispersion
+        edge slope (:math:`C^1`, the rule for a propagation constant: no dispersion
         is invented where nothing is known), and ``"constant"`` holds the edge
         value (the rule for an attenuation, which a slope could turn into
         gain). Real and imaginary parts of complex values are splined
@@ -190,7 +196,7 @@ class Tabulated:
         *,
         outside: Literal["linear", "constant"] = "linear",
     ) -> Array:
-        r"""The derivative of order 1 or 2 of :meth:`__call__` in $\omega$."""
+        r"""The derivative of order 1 or 2 of :meth:`__call__` in :math:`\omega`."""
         if order not in (1, 2):
             raise ValueError(f"order must be 1 or 2, got {order!r}.")
         return self._eval(omega, outside, order)

@@ -42,24 +42,25 @@ def _real_scalar(name: str, value) -> Array:
 class Resonator:
     r"""A closed loop of waveguide with one point coupler: the device of the LLE.
 
-    The round-trip time is $t_R=L\beta_1$. A table dispersion defines
-    $\beta_1=\beta'(\omega_0)$ at the carrier; a Taylor dispersion starts at
-    $\beta_2$, so the group index gives $t_R=Ln_g/c$. Every field is a traced
-    leaf; derivatives are taken at fixed $\theta$ and, for Taylor, fixed $n_g$.
+    The round-trip time is :math:`t_R=L\beta_1`. A table dispersion defines
+    :math:`\beta_1=\beta'(\omega_0)` at the carrier; a Taylor dispersion starts at
+    :math:`\beta_2`, so the group index gives :math:`t_R=Ln_g/c`. Every field is a
+    traced leaf; derivatives are taken at fixed :math:`\theta` and, for Taylor, fixed
+    :math:`n_g`.
 
     Args:
-        waveguide: The guide of the loop (dispersion, loss $\alpha$, $\gamma$,
-            Raman, shock).
-        length: Round-trip length $L$ in m, positive and finite.
-        coupling: Power coupling $\theta\in(0,1)$ per pass, a scalar.
-        group_index: $n_g=c\beta_1$, required for a Taylor dispersion and
+        waveguide: The guide of the loop (dispersion, loss :math:`\alpha`,
+            :math:`\gamma`, Raman, shock).
+        length: Round-trip length :math:`L` in m, positive and finite.
+        coupling: Power coupling :math:`\theta\in(0,1)` per pass, a scalar.
+        group_index: :math:`n_g=c\beta_1`, required for a Taylor dispersion and
             refused for a table.
 
     Raises:
         TypeError: ``waveguide`` is not a :class:`~kerrax.Waveguide`, a complex
             number, or a :class:`~kerrax.Tabulated` coupling.
-        ValueError: a non-scalar value, $L\le0$ or non-finite, $\theta\notin
-            (0,1)$, $n_g\le0$, a missing or surplus ``group_index``.
+        ValueError: a non-scalar value, :math:`L\le0` or non-finite, :math:`\theta\notin
+            (0,1)`, :math:`n_g\le0`, a missing or surplus ``group_index``.
     """
 
     waveguide: Waveguide
@@ -140,14 +141,14 @@ class Resonator:
         return "Resonator(" + ", ".join(parts) + ")"
 
     def grid(self, n_modes: int, *, carrier_frequency: float | None = None) -> Grid:
-        r"""The grid with one bin per resonance: $T_w=t_R$ at the carrier.
+        r"""The grid with one bin per resonance: :math:`T_w=t_R` at the carrier.
 
         Args:
-            n_modes: Number of modes (grid points) $N\ge2$.
+            n_modes: Number of modes (grid points) :math:`N\ge2`.
             carrier_frequency: Carrier in Hz; defaults to the waveguide's.
 
         Returns:
-            ``Grid.from_frequency(n_modes, t_R, f_0)``, with $t_R$ evaluated at
+            ``Grid.from_frequency(n_modes, t_R, f_0)``, with :math:`t_R` evaluated at
             the carrier.
 
         Raises:
@@ -196,41 +197,43 @@ class Resonator:
     ) -> "Resonator":
         r"""The resonator of coupled-mode numbers, an exact rescaling.
 
-        Every rate is in rad/s (a gfem table in $2\pi\times$ GHz is multiplied
-        by $2\pi\times10^9$). With $t_R=2\pi/D_1$:
+        Every rate is in rad/s (a gfem table in :math:`2\pi\times` GHz is multiplied
+        by :math:`2\pi\times10^9`). With :math:`t_R=2\pi/D_1`:
 
-        $$n_g=\frac{ct_R}{L},\quad\beta_k=-\frac{t_RD_k}{LD_1^k},\quad
-        \gamma=\frac{g_0t_R^2}{\hbar\omega_0L},\quad\alpha=\frac{\kappa_0t_R}{L},
-        \quad\theta=\kappa_\mathrm{ex}t_R.$$
+        .. math::
 
-        $g_0$ uses the group index: the stored energy per round trip is $t_RP$.
-        Herr's $n_0$ form is $g_0(n_g/n_0)^2$. The LLE does not depend on $L$ at
-        fixed numbers; it makes the per-length values physical. Derivatives are
-        taken at the resulting $\theta$ and $n_g$.
+            n_g=\frac{ct_R}{L},\quad\beta_k=-\frac{t_RD_k}{LD_1^k},\quad
+            \gamma=\frac{g_0t_R^2}{\hbar\omega_0L},\quad\alpha=\frac{\kappa_0t_R}{L},
+            \quad\theta=\kappa_\mathrm{ex}t_R.
+
+        :math:`g_0` uses the group index: the stored energy per round trip is
+        :math:`t_RP`. Herr's :math:`n_0` form is :math:`g_0(n_g/n_0)^2`. The LLE does
+        not depend on :math:`L` at fixed numbers; it makes the per-length values
+        physical. Derivatives are taken at the resulting :math:`\theta` and :math:`n_g`.
 
         Args:
             params: A :class:`~kerrax.CoupledModeParameters` supplying every
                 number (then only ``length``, ``raman`` and ``shock_time`` may
-                follow); the dispersion is its $D_\mathrm{int}$ table.
+                follow); the dispersion is its :math:`D_\mathrm{int}` table.
             carrier_frequency: Pumped resonance in Hz (static).
-            d1: $D_1$ in rad/s.
-            g0: $g_0$ in rad/s; complex for two-photon loss
-                ($\mathrm{Im}\,g_0\ge0$).
-            intrinsic_linewidth: $\kappa_0$ in rad/s.
-            external_linewidth: $\kappa_\mathrm{ex}$ in rad/s.
-            length: Round-trip length $L$ in m.
-            dispersion: $(D_2,D_3,\dots)$ in rad/s: a Taylor dispersion.
-            integrated_dispersion: $D_\mathrm{int}(\mu)$ in rad/s, shape
-                ``(M,)`` with $M\ge4$, in FFT order, round-trip definition (see
+            d1: :math:`D_1` in rad/s.
+            g0: :math:`g_0` in rad/s; complex for two-photon loss
+                (:math:`\mathrm{Im}\,g_0\ge0`).
+            intrinsic_linewidth: :math:`\kappa_0` in rad/s.
+            external_linewidth: :math:`\kappa_\mathrm{ex}` in rad/s.
+            length: Round-trip length :math:`L` in m.
+            dispersion: :math:`(D_2,D_3,\dots)` in rad/s: a Taylor dispersion.
+            integrated_dispersion: :math:`D_\mathrm{int}(\mu)` in rad/s, shape
+                ``(M,)`` with :math:`M\ge4`, in FFT order, round-trip definition (see
                 :class:`~kerrax.CoupledModeParameters`): a table on the nodes
-                $\omega_0+\mu D_1$. Needs a concrete ``d1``.
+                :math:`\omega_0+\mu D_1`. Needs a concrete ``d1``.
             raman: A Raman response, or ``None``.
             shock_time: Self-steepening time in s, or ``None``.
 
         Raises:
             ValueError: both or neither of ``dispersion`` and
-                ``integrated_dispersion``, $D_\mathrm{int}(0)\ne0$,
-                $\theta\notin(0,1)$, or ``params`` with explicit numbers.
+                ``integrated_dispersion``, :math:`D_\mathrm{int}(0)\ne0`,
+                :math:`\theta\notin(0,1)`, or ``params`` with explicit numbers.
             TypeError: a missing number, or a traced ``d1`` with a table.
         """
         from kerrax._coupled_mode import from_coupled_mode
@@ -253,15 +256,16 @@ class Resonator:
         r"""The coupled-mode numbers at the carrier of ``grid``.
 
         The inverse of :meth:`from_coupled_mode`: the round trip through
-        ``integrated_dispersion`` is exact to rounding (about $10^{-13}$ of
-        $\max|D_\mathrm{int}|$ for a table, whose $t_R$ is the spline slope).
+        ``integrated_dispersion`` is exact to rounding (about :math:`10^{-13}` of
+        :math:`\max|D_\mathrm{int}|` for a table, whose :math:`t_R` is the spline
+        slope).
 
         Args:
             grid: The resonator's grid (``resonator.grid(n_modes)``).
 
         Returns:
             A :class:`~kerrax.CoupledModeParameters`; ``integrated_dispersion``
-            has the grid's $N$ values.
+            has the grid's :math:`N` values.
 
         Raises:
             ValueError: a grid the resonator refuses (carrier, window, or a
@@ -279,15 +283,15 @@ register_fields(Resonator, ("waveguide", "length", "coupling", "group_index"))
 class DetuningScan:
     r"""A detuning varying linearly in slow time between knots, held outside them.
 
-    Piecewise linear through the points $(t_k,\omega_0-\omega_p)_k$ and constant
+    Piecewise linear through the points :math:`(t_k,\omega_0-\omega_p)_k` and constant
     before the first and after the last knot. A repeated knot is a jump. Knots
     and values are traced leaves; traced knots are not checked, and a decreasing
     traced knot gives NaN (the failure then names this scan).
 
     Args:
-        t: Knot times in s of slow time, shape ``(k,)`` with $k\ge1$, finite and
+        t: Knot times in s of slow time, shape ``(k,)`` with :math:`k\ge1`, finite and
             non-decreasing.
-        detuning: Detuning $\omega_0-\omega_p$ at the knots in rad/s, same
+        detuning: Detuning :math:`\omega_0-\omega_p` at the knots in rad/s, same
             shape; positive is red.
 
     Raises:
@@ -337,14 +341,14 @@ register_fields(DetuningScan, ("t", "detuning"))
 class Pump:
     r"""The continuous-wave drive of a resonator: power and detuning.
 
-    The pump field in the bus is $E_\mathrm{in}=\sqrt P$ (real). The detuning is
-    the offset of the pumped resonance above the pump, $\omega_0-\omega_p$, so a
-    derivative with respect to $L$, $n_g$ or $\beta$ is taken at a fixed offset
-    from the resonance. The absolute pump wavelength is not modelled.
+    The pump field in the bus is :math:`E_\mathrm{in}=\sqrt P` (real). The detuning is
+    the offset of the pumped resonance above the pump, :math:`\omega_0-\omega_p`, so a
+    derivative with respect to :math:`L`, :math:`n_g` or :math:`\beta` is taken at a
+    fixed offset from the resonance. The absolute pump wavelength is not modelled.
 
     Args:
-        power: Pump power $P\ge0$ in W (zero gives a cold-cavity ring-down).
-        detuning: $\omega_0-\omega_p$ in rad/s, positive red; a scalar or a
+        power: Pump power :math:`P\ge0` in W (zero gives a cold-cavity ring-down).
+        detuning: :math:`\omega_0-\omega_p` in rad/s, positive red; a scalar or a
             :class:`~kerrax.DetuningScan`.
 
     Raises:
@@ -386,19 +390,20 @@ class Pump:
         normalised_pump: ArrayLike,
         normalised_detuning: ArrayLike,
     ) -> "Pump":
-        r"""A pump from the normalised pump $f$ and detuning $\zeta_0$.
+        r"""A pump from the normalised pump :math:`f` and detuning :math:`\zeta_0`.
 
-        $\omega_0-\omega_p=\zeta_0\kappa/2$ and
-        $P=f^2\alpha_\mathrm{tot}^3/(L\,\mathrm{Re}\,\gamma\,\theta)$, with the
-        resonator's $\kappa$ and $\alpha_\mathrm{tot}$ at the carrier. It is a
-        convenience: a gradient taken through this constructor holds $f$ and
-        $\zeta_0$ fixed, not the power and detuning.
+        :math:`\omega_0-\omega_p=\zeta_0\kappa/2` and
+        :math:`P=f^2\alpha_\mathrm{tot}^3/(L\,\mathrm{Re}\,\gamma\,\theta)`, with the
+        resonator's :math:`\kappa` and :math:`\alpha_\mathrm{tot}` at the carrier. It is
+        a
+        convenience: a gradient taken through this constructor holds :math:`f` and
+        :math:`\zeta_0` fixed, not the power and detuning.
 
         Args:
             resonator: The resonator.
             grid: Its grid (the carrier).
-            normalised_pump: $f$ (not $f^2$).
-            normalised_detuning: $\zeta_0=2(\omega_0-\omega_p)/\kappa$.
+            normalised_pump: :math:`f` (not :math:`f^2`).
+            normalised_detuning: :math:`\zeta_0=2(\omega_0-\omega_p)/\kappa`.
         """
         f = jnp.asarray(normalised_pump, dtype=jnp.float64)
         zeta = jnp.asarray(normalised_detuning, dtype=jnp.float64)
@@ -408,10 +413,10 @@ class Pump:
         return cls(power=power, detuning=zeta * _kappa(resonator, grid) / 2)
 
     def normalised(self, resonator: Resonator, grid: Grid) -> tuple[Array, Array]:
-        r"""The normalised pump $f$ and detuning $\zeta_0$, as 0-d arrays.
+        r"""The normalised pump :math:`f` and detuning :math:`\zeta_0`, as 0-d arrays.
 
-        $f=\sqrt{\mathrm{Re}\,\gamma\,L\,\theta P/\alpha_\mathrm{tot}^3}$ and
-        $\zeta_0=2(\omega_0-\omega_p)/\kappa$.
+        :math:`f=\sqrt{\mathrm{Re}\,\gamma\,L\,\theta P/\alpha_\mathrm{tot}^3}` and
+        :math:`\zeta_0=2(\omega_0-\omega_p)/\kappa`.
 
         Raises:
             ValueError: the detuning is a :class:`~kerrax.DetuningScan`.
@@ -436,14 +441,17 @@ register_fields(Pump, ("power", "detuning"))
 
 
 def _round_trip_time(resonator: Resonator, omega0) -> Array:
-    r"""$t_R=L\beta_1$: $Ln_g/c$ (Taylor) or $L\beta'(\omega_0)$ (table), in s."""
+    r"""The round-trip time :math:`t_R=L\beta_1` in s.
+
+    It is :math:`Ln_g/c` (Taylor) or :math:`L\beta'(\omega_0)` (table).
+    """
     if resonator.group_index is not None:
         return resonator.length * resonator.group_index / C
     return resonator.length * resonator.waveguide.dispersion.derivative(omega0)  # ty: ignore[unresolved-attribute]
 
 
 def _alpha_at_carrier(resonator: Resonator, grid: Grid) -> Array:
-    r"""The power attenuation $\alpha(\omega_0)$ in 1/m."""
+    r"""The power attenuation :math:`\alpha(\omega_0)` in 1/m."""
     alpha = resonator.waveguide.alpha
     if isinstance(alpha, Tabulated):
         return alpha(grid.omega0, outside="constant")
@@ -451,29 +459,29 @@ def _alpha_at_carrier(resonator: Resonator, grid: Grid) -> Array:
 
 
 def _alpha_tot(resonator: Resonator, grid: Grid) -> Array:
-    r"""The round-trip field loss $\alpha_\mathrm{tot}=(\alpha L+\theta)/2$."""
+    r"""The round-trip field loss :math:`\alpha_\mathrm{tot}=(\alpha L+\theta)/2`."""
     return (
         _alpha_at_carrier(resonator, grid) * resonator.length + resonator.coupling
     ) / 2
 
 
 def _kappa(resonator: Resonator, grid: Grid) -> Array:
-    r"""The loaded linewidth $\kappa=2\alpha_\mathrm{tot}/t_R$ in rad/s."""
+    r"""The loaded linewidth :math:`\kappa=2\alpha_\mathrm{tot}/t_R` in rad/s."""
     return 2 * _alpha_tot(resonator, grid) / _round_trip_time(resonator, grid.omega0)
 
 
 def _delta0(resonator: Resonator, grid: Grid, detuning) -> Array:
-    r"""The round-trip detuning phase $\delta_0=t_R(\omega_0-\omega_p)$."""
+    r"""The round-trip detuning phase :math:`\delta_0=t_R(\omega_0-\omega_p)`."""
     return _round_trip_time(resonator, grid.omega0) * detuning
 
 
 def _check_table_band(resonator: Resonator, grid: Grid) -> None:
-    r"""Refuse a grid reaching beyond a dispersion table by more than $\pi/T_w$.
+    r"""Refuse a grid reaching beyond a dispersion table by more than :math:`\pi/T_w`.
 
-    Outside the table the spline continues $\beta$ linearly, which is wrong
+    Outside the table the spline continues :math:`\beta` linearly, which is wrong
     physics in a ring where every bin is a resonance. Half a mode spacing is the
     slack the bin-labelling rule already allows, so a jitter of the spline slope
-    in $t_R$ never trips it. Concrete values only.
+    in :math:`t_R` never trips it. Concrete values only.
     """
     table = resonator.waveguide.dispersion
     if not isinstance(table, Tabulated):
@@ -497,8 +505,8 @@ def _check_resonator_grid(
     r"""The checks every resonator run makes before it starts.
 
     The field has shape ``(N,)``; the waveguide accepts the grid (carrier and
-    tables); on concrete values, $|T_w/t_R-1|<1/N$ so that bin $\mu$ is the
-    bin nearest resonance $\mu$, and a table dispersion covers the grid band.
+    tables); on concrete values, :math:`|T_w/t_R-1|<1/N` so that bin :math:`\mu` is the
+    bin nearest resonance :math:`\mu`, and a table dispersion covers the grid band.
     Traced values skip the concrete checks. Never checks the Raman window: in a
     ring the periodic convolution over a round trip is physical.
     """
@@ -533,9 +541,10 @@ def _check_resonator_grid(
 def vacuum_noise(resonator: Resonator, grid: Grid, *, key: Array) -> Array:
     r"""Vacuum noise: half a photon per mode with uniform random phases.
 
-    $|\tilde E_\mu|^2=\hbar\omega_\mu/(2t_R)$ with $\omega_\mu=\omega_0+\Omega_\mu$
-    and $\tilde E=\mathrm{ifft}(E)$, so $t_R\sum_\mu|\tilde E_\mu|^2$ is half
-    a photon energy per mode. The same ``key`` gives the same field.
+    :math:`|\tilde E_\mu|^2=\hbar\omega_\mu/(2t_R)` with
+    :math:`\omega_\mu=\omega_0+\Omega_\mu` and :math:`\tilde E=\mathrm{ifft}(E)`, so
+    :math:`t_R\sum_\mu|\tilde E_\mu|^2` is half a photon energy per mode. The same
+    ``key`` gives the same field.
 
     Args:
         resonator: The resonator.
@@ -543,7 +552,8 @@ def vacuum_noise(resonator: Resonator, grid: Grid, *, key: Array) -> Array:
         key: A JAX random key.
 
     Returns:
-        The intracavity field $E$ in $\sqrt{\mathrm W}$, complex128, shape ``(N,)``.
+        The intracavity field :math:`E` in :math:`\sqrt{\mathrm W}`, complex128, shape
+        ``(N,)``.
     """
     omega = jnp.maximum(
         jnp.asarray(grid.omega), 0.0
@@ -563,11 +573,14 @@ def homogeneous_state(
 ) -> Array:
     r"""The flat steady state of the LLE with two-photon loss.
 
-    With $\rho=|E|^2$, $a=\alpha_\mathrm{tot}$, $b=L\,\mathrm{Im}\,\gamma$,
-    $g=L\,\mathrm{Re}\,\gamma$ and $d=\delta_0$, the flat field
-    $E=\sqrt{\theta P}/[a+b\rho+i(d-g\rho)]$ needs
+    With :math:`\rho=|E|^2`, :math:`a=\alpha_\mathrm{tot}`,
+    :math:`b=L\,\mathrm{Im}\,\gamma`, :math:`g=L\,\mathrm{Re}\,\gamma` and
+    :math:`d=\delta_0`, the flat field :math:`E=\sqrt{\theta P}/[a+b\rho+i(d-g\rho)]`
+    needs
 
-    $$(b^2+g^2)\rho^3+2(ab-dg)\rho^2+(a^2+d^2)\rho-\theta P=0 .$$
+    .. math::
+
+        (b^2+g^2)\rho^3+2(ab-dg)\rho^2+(a^2+d^2)\rho-\theta P=0 .
 
     The roots come from ``jnp.roots`` under ``stop_gradient`` followed by one
     Newton polish, which gives the exact first-order derivative at the root.
@@ -582,7 +595,7 @@ def homogeneous_state(
         branch: ``"lower"``, ``"middle"`` or ``"upper"``.
 
     Returns:
-        The field $E$ in $\sqrt{\mathrm W}$, complex128, shape ``(N,)``.
+        The field :math:`E` in :math:`\sqrt{\mathrm W}`, complex128, shape ``(N,)``.
 
     Raises:
         ValueError: a :class:`~kerrax.DetuningScan` pump or an unknown branch.
@@ -612,7 +625,7 @@ def homogeneous_state(
 
 
 def _cubic_branch(coeffs: Array, branch: str) -> Array:
-    """The real root ``branch`` of $c_3x^3+c_2x^2+c_1x+c_0$ (NaN if absent)."""
+    """The real root ``branch`` of :math:`c_3x^3+c_2x^2+c_1x+c_0` (NaN if absent)."""
     c3, c2, c1, c0 = coeffs
     stopped = jax.lax.stop_gradient(coeffs)
     cubic = stopped[0] != 0  # no Kerr and no two-photon loss: the equation is linear
