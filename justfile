@@ -2,6 +2,8 @@
 
 set shell := ["bash", "-eo", "pipefail", "-c"]
 
+docs_env := "uv run --python 3.13 --group site"
+
 # List the recipes.
 default:
     @just --list
@@ -26,3 +28,29 @@ test *args:
 # Run the verification tier (about ten minutes), or the pytest arguments given.
 verify *args:
     uv run pytest -m verification {{ args }}
+
+# Regenerate the front-page images and numbers of the docs (committed output).
+front-page-data:
+    JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
+
+# Regenerate the validation figures and numbers of the docs (committed output; about ten minutes).
+validation-figures:
+    JAX_PLATFORMS=cpu uv run --group docs python tools/validation_figures.py
+
+# Re-execute the tutorials in place with the docs IPython profile (kerrax style, light/dark figure pairs): all of docs/tutorials/*.ipynb, or only those named (`just notebooks supercontinuum`).
+notebooks *names:
+    files=(); for name in {{ names }}; do files+=("docs/tutorials/$(basename "$name" .ipynb).ipynb"); done; \
+    if [ "${#files[@]}" -eq 0 ]; then files=(docs/tutorials/*.ipynb); fi; \
+    IPYTHONDIR="{{ justfile_directory() }}/docs/_ipython" JAX_PLATFORMS=cpu \
+    {{ docs_env }} jupyter nbconvert --to notebook --execute --inplace \
+        --ExecutePreprocessor.timeout=1800 --ExecutePreprocessor.record_timing=False \
+        "${files[@]}"
+
+# Build the site (strict, then the Pagefind index) into docs/_build/html.
+docs:
+    {{ docs_env }} sphinx-build -n -W --keep-going docs docs/_build/html
+    {{ docs_env }} python -m pagefind --site docs/_build/html
+
+# Build the site, then serve it at http://localhost:8000.
+serve: docs
+    {{ docs_env }} python -m http.server --directory docs/_build/html 8000

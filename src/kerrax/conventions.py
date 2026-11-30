@@ -139,7 +139,7 @@ a resonator the complex leaves are :math:`\gamma` of its waveguide and :math:`g_
 group index are real.
 
 10. Coming from :math:`e^{+i\omega t}` codes
---------------------------------------
+---------------------------------------------
 
 A code in :math:`e^{+i\omega t}` (Kerr term :math:`-i\gamma|E|^2E`) describes the same
 field with :math:`A_+=\overline A`:

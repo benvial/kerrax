@@ -1,0 +1,21 @@
+{
+  "D1_over_2pi_GHz": 227.2069123446163,
+  "D2_over_2pi_kHz": 2778.2774029187217,
+  "kappa_over_2pi_MHz": 193.41448903225805,
+  "f2": 6.0,
+  "zeta0_range": [
+    -2.0,
+    7.0
+  ],
+  "solitons": 6,
+  "cells": {
+    "comb-spectrum": "Comb lines of the steady soliton, in dB below the strongest; the pump line in ink.",
+    "soliton": "Intracavity power against angle: one soliton on its dashed background.",
+    "ring": "A ring with its bus waveguide; the arc is the pulse circulating in it.",
+    "dispersion": "Integrated dispersion $D_\\mathrm{int}(\\mu)$ in MHz of the ring, $\\beta_2=-60\\ \\mathrm{ps}^2/\\mathrm{km}$.",
+    "sensitivity": "$\\partial P_\\mu/\\partial\\beta_2$ of each comb line, through the steady state by implicit differentiation.",
+    "detuning-scan": "Mean intracavity power against $\\zeta_0$ while the laser sweeps across the resonance: the soliton steps.",
+    "inverse-design": "Comb envelope at iterates of a gradient ascent on coupling and $\\beta_2$, from faint to strong.",
+    "loss": "Converted comb power $C$ at each iteration of that ascent."
+  }
+}

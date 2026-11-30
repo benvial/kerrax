@@ -1,0 +1,38 @@
+# kerrax figures on a dark page: transparent, light ink and greys for the
+# reference series, the laser-lit trace for the one signal series, hairline
+# grid. Hex colours carry no "#" because a style file reads "#" as a comment.
+# Fonts: mono first for the tick labels, then the grotesk, then the default
+# sans; matplotlib falls back silently along this list.
+font.family: sans-serif
+font.sans-serif: IBM Plex Mono, Inter Tight, DejaVu Sans
+font.size: 7
+text.color: e8ebe9
+axes.labelcolor: 949a96
+axes.labelsize: 7
+axes.edgecolor: e8ebe9
+axes.linewidth: 0.6
+axes.facecolor: none
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+axes.axisbelow: True
+axes.prop_cycle: cycler('color', ['2fc46a', 'e8ebe9', '949a96', '2c312e'])
+grid.color: 2c312e
+grid.linewidth: 0.4
+xtick.color: 949a96
+ytick.color: 949a96
+xtick.labelsize: 6.5
+ytick.labelsize: 6.5
+xtick.major.size: 2.5
+ytick.major.size: 2.5
+xtick.major.width: 0.6
+ytick.major.width: 0.6
+lines.linewidth: 1.1
+lines.solid_capstyle: butt
+legend.frameon: False
+figure.facecolor: none
+savefig.facecolor: none
+savefig.transparent: True
+savefig.dpi: 72
+svg.fonttype: path
+svg.hashsalt: kerrax

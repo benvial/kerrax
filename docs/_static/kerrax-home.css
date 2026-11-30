@@ -1,0 +1,100 @@
+/* The kerrax front page (layout/kerrax-home.html) on Shibuya; loaded by that layout only.
+   Tokens come from kerrax.css. The hero is the dark "scope": the night ground is the same in both
+   themes, so every colour inside it is a fixed value (night, laser-lit), never a theme token; the
+   body under it is the light notebook (or its dark counterpart) and uses the tokens. */
+.kerrax-home { --sy-s-navbar-height: 64px; --night: #0c0f0e; --laser-lit: #2fc46a; --on-night: #e8ebe9; --on-night-2: #aab0ac; --night-rule: rgba(232, 235, 233, .17); }
+
+/* ------------------------------------------------------------------ hero */
+.kerrax-home .hero {
+  position: relative; display: flex; flex-direction: column; min-height: 560px; overflow: hidden;
+  color: var(--on-night); background: var(--night);
+  /* left-to-right scrim over the waterfall: a gradient on night, not a shadow */
+  --scrim: linear-gradient(90deg, rgba(12, 15, 14, .94) 0%, rgba(12, 15, 14, .69) 45%, rgba(12, 15, 14, 0) 75%);
+  background-image: var(--scrim);  /* the template adds the waterfall under it (a url() here would resolve against _static/) */
+  background-size: 100% 100%, cover; background-position: 0 0, center; background-repeat: no-repeat; }
+.kerrax-home .sy-head { position: relative; background: transparent; border-bottom: 0; color: var(--on-night); }
+.kerrax-home .sy-head-inner { padding: 0 var(--s-6); max-width: none; }
+.kerrax-home .sy-head-brand img { height: 26px; }
+/* the hero is night in both themes: always the dark lockup */
+.kerrax-home .sy-head-brand .light-logo { display: none !important; }
+.kerrax-home .sy-head-brand .dark-logo { display: block !important; }
+.kerrax-home .sy-head-extra { display: none !important; }
+.kerrax-home .sy-head-actions { margin-left: auto; }
+.kerrax-home .sy-head-actions button.theme-switch, .kerrax-home .sy-head-actions button.kerrax-menu {
+  background: transparent; color: var(--on-night); border-color: var(--night-rule); }
+.kerrax-home .sy-head-actions button.theme-switch:hover, .kerrax-home .sy-head-actions button.kerrax-menu:hover {
+  color: #fff; border-color: var(--on-night); }
+@media (min-width: 900px) {
+  .kerrax-home .sy-head-links a { color: var(--on-night-2); }
+  .kerrax-home .sy-head-links a:hover { color: var(--laser-lit); }
+  .kerrax-home .sy-head-links a[aria-current] { color: var(--on-night); }
+  .kerrax-home .sy-head-actions { margin-left: var(--s-5); }
+}
+.kerrax-home .hero :focus-visible { outline-color: var(--laser-lit); }
+
+.hero-copy { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: var(--s-9) var(--s-6) var(--s-6); }
+.hero h1 { font: 300 clamp(40px, 4.6vw, 64px)/1.02 var(--f-text); letter-spacing: -.035em; color: var(--on-night); margin: 0; max-width: 900px; text-wrap: balance; }
+.hero h1 em { font-style: normal; color: var(--laser-lit); }
+.hero .subline { font: 400 18px/1.4 var(--f-text); color: var(--on-night); opacity: .85; margin: var(--s-4) 0 0; }
+
+/* the readout strip: five printed cells on the hero's bottom edge */
+.strip { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; border-top: 1px solid var(--night-rule); background: rgba(12, 15, 14, .8); }
+.strip > div { padding: 10px var(--s-6) 12px; border-right: 1px solid var(--night-rule); min-width: 0; }
+.strip > div:last-child { border-right: 0; }
+.strip dt { font: 500 10.5px/1.4 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--on-night); opacity: .6; }
+.strip dd { margin: 0; font: 400 17px/1.4 var(--f-text); color: var(--on-night); }
+.strip a { color: inherit; text-decoration-color: var(--night-rule); text-underline-offset: 3px; }
+.strip a:hover { color: var(--laser-lit); text-decoration-color: currentColor; }
+
+/* ------------------------------------------------------------------ notebook body */
+.kerrax-home-main { margin: 0; padding: 0; }
+.kerrax-home-main .offer { font: 300 30px/1.25 var(--f-text); letter-spacing: -.02em; color: var(--ink); max-width: 1150px; margin: 0; padding: 56px var(--s-6) var(--s-7); text-wrap: pretty; }
+
+/* the diagram grid: a label column and four cells, hairlines between */
+.cells { display: grid; grid-template-columns: 200px repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--hair); }
+.cells > * { border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); min-width: 0; }
+.row-label { padding: 12px 14px; font: 500 11px/1.4 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.cell { margin: 0; padding: 12px 14px 14px; }
+.cell figcaption { font: 400 12.5px/1.4 var(--f-text); color: var(--muted); margin: 0 0 6px; }
+.cell img { display: block; width: 100%; height: auto; aspect-ratio: 400 / 320; }
+/* the 1px ink frame around each plot (the ring-and-bus sketch has none); --ink follows the theme */
+.cell:not(.cell-ring) img { box-sizing: border-box; border: 1px solid var(--ink); }
+.cell img.only-dark { display: none; }
+html.dark .cell img.only-light { display: none; }
+html.dark .cell img.only-dark { display: block; }
+
+.code-panel { padding: var(--s-6); }
+.code-panel .highlight pre { margin: 0; overflow-x: auto; }
+.cta { margin: 0; padding: 0 var(--s-6) var(--s-8); }
+
+/* the one primary control on the page */
+.kerrax-home .btn { display: inline-flex; align-items: center; gap: 12px; font: 500 12px/1 var(--f-mono); text-transform: uppercase; letter-spacing: .08em;
+  padding: 12px 16px; border-radius: var(--radius); text-decoration: none; color: var(--accent-fill-ink); background: var(--accent-fill); border: 1px solid var(--accent-fill);
+  transition: background .2s var(--ease-out), border-color .2s var(--ease-out); }
+.kerrax-home .btn::after { content: ""; width: 15px; height: 15px; flex: none; background-color: currentColor;
+  -webkit-mask: var(--gi-arrow-right) center / contain no-repeat; mask: var(--gi-arrow-right) center / contain no-repeat; transition: transform .2s var(--ease-out); }
+.kerrax-home .btn:hover { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); color: var(--accent-fill-ink); }
+.kerrax-home .btn:hover::after { transform: translateX(3px); }
+
+.kerrax-home .kerrax-foot .sy-foot-inner { max-width: none; padding: 0 var(--s-6); }
+.kerrax-home .sy-foot.kerrax-foot { border-top: 0; padding-top: 0; }
+.kerrax-home .kerrax-foot-row { border-top: 1px solid var(--hair); padding-top: var(--s-5); }
+
+/* ------------------------------------------------------------------ under 900px */
+@media (max-width: 899px) {
+  .kerrax-home .sy-head-inner { padding: 0 var(--s-4); }
+  .kerrax-home .sy-head { z-index: 40; }
+  .hero-copy { padding: var(--s-8) var(--s-4) var(--s-5); }
+  .hero .subline { font-size: 16px; }
+  .strip { grid-template-columns: repeat(2, 1fr); }
+  .strip > div { padding: 10px var(--s-4) 12px; border-bottom: 1px solid var(--night-rule); }
+  .strip > div:nth-child(2n) { border-right: 0; }
+  .strip > div:last-child { grid-column: 1 / -1; border-bottom: 0; }
+  .kerrax-home-main .offer { font-size: 22px; padding: var(--s-7) var(--s-4) var(--s-6); }
+  .cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row-label { grid-column: 1 / -1; padding: 10px var(--s-4); }
+  .cells > .row-label + .cell { border-top: 0; }
+  .code-panel { padding: var(--s-5) var(--s-4); }
+  .cta { padding: 0 var(--s-4) var(--s-7); }
+  .kerrax-home .kerrax-foot .sy-foot-inner { padding: 0 var(--s-4); }
+}
