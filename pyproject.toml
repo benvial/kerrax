@@ -1,7 +1,7 @@
 [project]
 name = "kerrax"
 version = "0.1.0.dev0"
-description = "Differentiable pulse propagation in JAX: the generalized nonlinear Schrödinger equation with Raman, self-steepening and two-photon absorption, in SI units, with gradients through the solve."
+description = "Differentiable nonlinear optics in JAX: the generalized nonlinear Schrödinger equation for pulses in waveguides (Raman, self-steepening, two-photon absorption) and the Lugiato-Lefever equation for Kerr microresonators, in SI units, with gradients through the solve."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
