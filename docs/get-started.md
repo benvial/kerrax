@@ -8,8 +8,13 @@ $+i\gamma|A|^2A$; [Conventions](conventions.md) writes out every unit and sign.
 
 ## Install
 
-kerrax needs Python {{ python }} or later and is not on PyPI yet ({{ status }}).
-From a clone of the repository, with uv or pip:
+kerrax needs Python {{ python }} or later. Install it from PyPI:
+
+```bash
+pip install kerrax   # or: uv pip install kerrax
+```
+
+For a development install, from a clone of the repository:
 
 ```bash
 git clone https://github.com/benvial/kerrax
