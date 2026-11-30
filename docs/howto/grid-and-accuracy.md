@@ -157,14 +157,20 @@ for z_positions in (z, jnp.linspace(0.0, 0.3, 9)):
 8 segment(s): success True
 ```
 
+Raising `max_steps` is the other fix; a larger budget costs a gradient little
+memory (see Limits).
+
 The same options govern {py:obj}`kerrax.evolve`, where the segments are the
 intervals between snapshot times: a long evolution needs dense snapshot times,
 not only a large `max_steps`.
 
 ## Limits
 
-- The budget sets the memory of a gradient: about $(m+\mathtt{max\_steps})N$
-  complex numbers for $m$ snapshots, so do not raise it without need.
+- A gradient's memory grows only as the square root of the budget: about
+  $(2\sqrt{\mathtt{max\_steps}}+2m)N$ complex numbers, plus a few tens of
+  fields (measured with jax 0.12.1 on CPU), for $m$ snapshots on $N$ points.
+- Under `vmap` with a schedule per member every slot runs, so there size
+  `max_steps` two to four times the expected count, not more.
 - Convergence in $N$ and in `rtol` is checked on one quantity; a different
   observable (a narrow line far from the peak) may need more.
 - A resonator's window is its round-trip time and its $N$ is the number of

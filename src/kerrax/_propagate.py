@@ -68,8 +68,10 @@ class SolverOptions:
             the field's :math:`\ell^2` norm.
         atol: Absolute floor of the same norm, in :math:`\sqrt{\mathrm W}`.
         max_steps: Accepted-step slots per segment between two positions
-            (``z`` or ``t``). It is the replay's static shape and sets the reverse
-            memory: about :math:`(m+\mathtt{max\_steps})N` complex numbers for :math:`m`
+            (``z`` or ``t``): the step budget and the replay's static shape.
+            Reverse-mode memory grows only as its square root, about
+            :math:`(2\sqrt{\mathtt{max\_steps}}+2m)N` complex numbers plus a
+            few tens of fields (measured with jax 0.12.1 on CPU), for :math:`m`
             snapshots on :math:`N` points.
         throw: Raise when the step budget is exhausted (``True``), or return
             NaN snapshots from the failing segment on (``False``).

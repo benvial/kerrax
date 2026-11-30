@@ -42,10 +42,12 @@ heuristic. kerrax does it in two passes.
    output positions it chooses the accepted step fractions $s_{jk}$ of the
    segment length $\Delta z_j$ and returns the field it computed.
 2. The **replay** retraces that schedule with $h_{jk}=s_{jk}\Delta z_j$: an outer
-   `lax.scan` over segments, an inner one over a fixed number `max_steps` of
-   slots, with `jax.checkpoint` on both bodies. A slot of length zero is
-   skipped by `lax.cond`, because the FFT round trip of a zero-length step is
-   the identity only to about $10^{-14}$ and the skip is exact.
+   `lax.scan` over segments; inside each, the $K=$ `max_steps` slots are grouped
+   into **step blocks** of $B=\lceil\sqrt K\rceil$ slots and scanned block by
+   block, then slot by slot. Steps, blocks and segments are checkpointed with
+   `jax.checkpoint`. A slot of length zero is skipped by `lax.cond`, because the
+   FFT round trip of a zero-length step is the identity only to about $10^{-14}$
+   and the skip is exact; a block of zero-length slots is skipped whole.
 
 When nothing is differentiated, a `custom_jvp` returns the planner's field and
 the replay does not run. Differentiating replays the schedule and differentiates
@@ -67,13 +69,29 @@ points; letting the controller replan adds noise of the size of the tolerance
 to the difference quotient. The test suite does exactly this: every
 differentiable leaf is Taylor-tested on a frozen schedule.
 
-**Memory.** Reverse mode keeps one field per slot of the segment being
-differentiated and one per segment, about $(m+\mathtt{max\_steps})N$ complex
-numbers for $m$ segments and $N$ points, however many steps were accepted.
-`max_steps` is therefore a memory knob as well as a budget.
+**Memory.** Reverse mode stores the field at the start of each step block of the
+segment being differentiated, then recomputes one block at a time, storing a
+field per slot of that block only. With about two fields per segment for the
+snapshots and their cotangents, reverse memory is
 
-Under `vmap` each batch member plans its own schedule and every slot runs.
-Pass one schedule explicitly to share it.
+$$
+\Big(\big\lceil K/B\big\rceil+B+2m+c_0\Big)N\approx\big(2\sqrt K+2m+c_0\big)N
+$$
+
+complex numbers for $m$ segments and $N$ points, however many steps were
+accepted. $c_0$ is the work space of one step, measured between about 28 and 56
+fields for `rk4ip` with a Raman response and for `split_step` (jax 0.12.1, CPU;
+the value depends on the method and on which parameters are differentiated).
+At $N=2^{14}$, one segment and `max_steps=20000`, that is about 320 fields,
+80 MiB (compiled temporary memory, jax 0.12.1, CPU; about twice as much on
+jax 0.8.3). The schedule adds $m K$ real numbers, which count only on small
+grids. The price is one more forward pass of each step during the reverse
+sweep. `max_steps` is therefore a step budget with a square-root memory cost, and blocks of
+padding cost no time.
+
+Under `vmap` each batch member plans its own schedule and every slot runs,
+padding included, so there a large `max_steps` costs time. Pass one schedule
+explicitly to share it.
 
 ## Steady states: implicit differentiation
 
@@ -131,8 +149,9 @@ only in that sense.
 - The gradient is that of the frozen schedule, correct to tolerance level for
   the adaptive map.
 - Steps per photon lifetime grow with the detuning on solitons, so a
-  stepped gradient of a long horizon needs a large `max_steps` and reverse
-  memory.
+  stepped gradient of a long horizon needs a large `max_steps` or dense
+  snapshot times; its memory grows as $\sqrt{\mathtt{max\_steps}}$ and by
+  about two fields per snapshot.
 - A steady-state derivative needs convergence: a failed solve is NaN.
 - No derivative with respect to $N$, the window, `rtol` or `max_steps`; they are
   static.
