@@ -68,7 +68,7 @@ def test_options_defaults_and_validation():
         kx.SteadyStateOptions(throw=1)
 
 
-def test_steady_state_error_is_a_runtime_error():
+def test_l21_steady_state_error_is_a_runtime_error():
     assert issubclass(SteadyStateError, RuntimeError)
     assert kx.SteadyStateError is SteadyStateError
 
@@ -92,7 +92,7 @@ def test_l06_cold_cavity_transmission(zeta0):
     assert float(s.drift) == 0.0
 
 
-def test_steady_state_refuses_a_detuning_scan():
+def test_l21_steady_state_refuses_a_detuning_scan():
     r = ring()
     grid = r.grid(16)
     scan = kx.DetuningScan(t=jnp.asarray([0.0, 1e-9]), detuning=jnp.asarray([0.0, 1e9]))
@@ -102,7 +102,7 @@ def test_steady_state_refuses_a_detuning_scan():
         )
 
 
-def test_steady_state_checks_the_field_shape_and_the_window():
+def test_l21_steady_state_checks_the_field_shape_and_the_window():
     r = ring()
     grid = r.grid(16)
     pump = pump_of(r, grid, 1.0, 1.0)
@@ -442,9 +442,12 @@ def test_l19_vmap_over_detuning_matches_a_loop_and_flags_per_element():
     r = ring(0.2)
     grid = r.grid(64)
     base = pump_of(r, grid, 4.0, 6.0)
-    # zeta_0 = 10 is above the ansatz's existence (cos phi_0 > 1 at f^2 = 6): its
-    # guess is NaN, a failing element next to two that converge
-    zetas = jnp.array([4.0, 7.0, 10.0])
+    # zeta_0 = 1 (the planned failing element) converges here, so the failing
+    # element is zeta_0 = 3: a finite ansatz from which Newton itself
+    # fails (residual 0.074 after 11 iterations), between two that
+    # converge. At zeta_0 = 10 the ansatz does not exist (its guess is NaN),
+    # which would test the guess, not the solver.
+    zetas = jnp.array([1.0, 3.0, 4.0])
     opts = kx.SteadyStateOptions(throw=False)
 
     def solve(zeta):
@@ -455,16 +458,17 @@ def test_l19_vmap_over_detuning_matches_a_loop_and_flags_per_element():
 
     batched = jax.jit(jax.vmap(solve))(zetas)
     flags = [bool(x) for x in batched[1]]
-    assert flags == [True, True, False]
-    for i in (0, 1):
+    assert flags == [True, False, True]
+    for i in (0, 2):
         f, ok, _ = jax.jit(solve)(zetas[i])
         assert bool(ok)
         # R: the same operations batched or not; the plan's 3 x 1.3e-15 rounded up
         assert float(jnp.max(jnp.abs(batched[0][i] - f))) <= 4e-15 * float(
             jnp.max(jnp.abs(f))
         )
-    _, ok, _ = jax.jit(solve)(zetas[2])
+    f, ok, _ = jax.jit(solve)(zetas[1])
     assert not bool(ok)
+    assert bool(jnp.all(jnp.isfinite(f)))  # Newton held the last finite iterate
 
 
 def test_l19_one_eager_iteration_matches_jit(small):
@@ -555,7 +559,7 @@ def test_l21_traced_failure_raises_from_a_callback(small):
             g, r, grid, pump=pump, options=FAIL.replace(throw=True)
         ).field
 
-    with pytest.raises(Exception, match="max_iterations=3"):
+    with pytest.raises(jax.errors.JaxRuntimeError, match="max_iterations=3"):
         run(guess).block_until_ready()
 
 
@@ -590,3 +594,38 @@ def test_public_names_are_exported():
     ):
         assert name in kx.__all__
         assert hasattr(kx, name)
+
+
+# --- L21: the derivative solves report non-convergence ---
+
+
+def power_gradients(s, r, grid, pump):
+    """Forward and reverse derivatives of the drift and the comb power in the power."""
+
+    def obs(p):
+        t = kx.steady_state(s, r, grid, pump=pump.replace(power=p))
+        return jnp.stack([jnp.sum(t.mode_power), t.drift])
+
+    return jax.jacfwd(obs)(pump.power), jax.jacrev(obs)(pump.power)
+
+
+def test_l21_derivative_solves_that_converge_are_finite(soliton):
+    r, grid, pump, _, s = soliton
+    fwd, rev = power_gradients(s, r, grid, pump)
+    assert np.all(np.isfinite(np.asarray(fwd)))
+    assert np.all(np.isfinite(np.asarray(rev)))
+
+
+def test_l21_a_stalled_derivative_solve_has_a_nan_gradient(soliton, monkeypatch):
+    r, grid, pump, _, s = soliton
+    # two Krylov vectors in one cycle cannot reach the derivative tolerance
+    monkeypatch.setattr(st, "_RESTARTS", 1)
+    monkeypatch.setattr(st, "_RESTART", 2)
+    jax.clear_caches()
+    try:
+        fwd, rev = power_gradients(s, r, grid, pump)
+    finally:
+        monkeypatch.undo()
+        jax.clear_caches()
+    assert np.all(np.isnan(np.asarray(fwd)))
+    assert np.all(np.isnan(np.asarray(rev)))

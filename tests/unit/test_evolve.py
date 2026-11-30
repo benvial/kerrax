@@ -206,6 +206,22 @@ def test_the_detuning_trace_follows_the_scan(warm):
     assert np.allclose(res.detuning, [0.0, 2e8, 4e8, 4e8], rtol=1e-14, atol=0)
 
 
+def test_the_detuning_trace_at_a_jump_is_the_value_after_it(warm):
+    r, grid, pump, seed = warm
+    # a jump from 1e8 to 4e8 at t = LIFETIME: the phase is continuous and its
+    # right-hand derivative at the knot is the post-jump value
+    scan = kx.DetuningScan(
+        t=jnp.asarray([0.0, LIFETIME, LIFETIME, 2 * LIFETIME]),
+        detuning=jnp.asarray([0.0, 1e8, 4e8, 4e8]),
+    )
+    t = jnp.asarray([0.0, LIFETIME / 2, LIFETIME, 2 * LIFETIME])
+    res = kx.evolve(seed, r, grid, pump=pump.replace(detuning=scan), t=t)
+    expected = np.array([0.0, 0.5e8, 4e8, 4e8])
+    # R: measured relative error 0 on all four snapshots (a division and a
+    # product per value); the bound is the floor of 3 eps
+    assert np.allclose(res.detuning, expected, rtol=3 * EPS, atol=0)
+
+
 # --- L5: MI growth rate ---
 
 
@@ -447,7 +463,12 @@ def test_l19_jit_and_eager_evolve_agree(warm):
 
     eager = run(r, pump)
     jitted = jax.jit(run)(r, pump)
-    assert np.array_equal(eager.schedule.fractions, jitted.schedule.fractions)
+    assert np.array_equal(eager.schedule.accepted, jitted.schedule.accepted)
+    fe, fj = np.asarray(eager.schedule.fractions), np.asarray(jitted.schedule.fractions)
+    # R: the fractions lie in [0, 1] and come from different fusions of the same
+    # operations; measured difference 0 here, and the bound is the floor of three
+    # eps on a unit-size quantity
+    np.testing.assert_allclose(fe, fj, rtol=0, atol=3 * EPS)
     scale = float(jnp.max(jnp.abs(eager.field)))
     # R: the two programs run the same operations in a possibly different fusion
     # order: 3 x 1.3e-15 relative (round-off of the 16-point transforms).
@@ -488,7 +509,7 @@ def test_a_recorded_schedule_replays_the_same_field(warm):
 # --- L21: error paths ---
 
 
-def test_t_errors_speak_of_time_in_seconds(warm):
+def test_l21_t_errors_speak_of_time_in_seconds(warm):
     r, grid, pump, seed = warm
     for bad in (-1e-9, [0.0, 2e-9, 1e-9], [0.0, np.nan], [[0.0, 1e-9]], []):
         with pytest.raises(ValueError, match=r"\bt\b"):
@@ -497,7 +518,7 @@ def test_t_errors_speak_of_time_in_seconds(warm):
         kx.evolve(seed, r, grid, pump=pump, t=-1.0)
 
 
-def test_field_and_grid_are_checked(warm):
+def test_l21_field_and_grid_are_checked(warm):
     r, grid, pump, seed = warm
     with pytest.raises(ValueError, match="shape"):
         kx.evolve(jnp.zeros(8, complex), r, grid, pump=pump, t=[1e-9])
@@ -510,7 +531,7 @@ def test_field_and_grid_are_checked(warm):
     assert out.field.shape == (1, 16)
 
 
-def test_schedule_must_match_the_options_and_the_times(warm):
+def test_l21_schedule_must_match_the_options_and_the_times(warm):
     r, grid, pump, seed = warm
     with pytest.raises(ValueError, match=r"len\(t\)"):
         kx.evolve(
@@ -523,7 +544,7 @@ def test_schedule_must_match_the_options_and_the_times(warm):
         )
 
 
-def test_a_budget_that_is_too_small_names_the_segment_and_the_remedy(warm):
+def test_l21_a_budget_that_is_too_small_names_the_segment_and_the_remedy(warm):
     r, grid, pump, seed = warm
     t = jnp.asarray([0.0, 40 * LIFETIME])
     tiny = kx.SolverOptions(max_steps=8)
@@ -543,7 +564,7 @@ def test_a_budget_that_is_too_small_names_the_segment_and_the_remedy(warm):
         kx.evolve(seed, r, grid, pump=pump, t=t, options=tiny, schedule=soft.schedule)
 
 
-def test_a_decreasing_traced_time_is_reported_in_t(warm):
+def test_l21_a_decreasing_traced_time_is_reported_in_t(warm):
     r, grid, pump, seed = warm
 
     @jax.jit

@@ -55,18 +55,20 @@ def rel(a, b):
     return float(np.max(np.abs(a - b)) / np.max(np.abs(b)))
 
 
-def test_public_name_and_surface():
+def test_l20_public_name_and_surface():
     assert "CoupledModeParameters" in kx.__all__
     ring = taylor_ring()
     p = ring.coupled_mode_parameters(ring.grid(16))
     assert isinstance(p, kx.CoupledModeParameters)
     assert p.mode_index.tolist() == np.fft.fftfreq(16, 1 / 16).astype(int).tolist()
-    assert p.free_spectral_range == pytest.approx(D1 / (2 * math.pi), rel=1e-14)
-    assert p.carrier_frequency == pytest.approx(F0, rel=1e-14)
+    # R: measured relative error 0 on both (a division and a copy); bound the
+    # floor of 3 eps
+    assert p.free_spectral_range == pytest.approx(D1 / (2 * math.pi), rel=3 * EPS)
+    assert p.carrier_frequency == pytest.approx(F0, rel=3 * EPS)
     assert jax.tree_util.tree_leaves(p)  # a pytree
 
 
-def test_taylor_numbers_to_resonator_to_numbers():
+def test_l20_taylor_numbers_to_resonator_to_numbers():
     ring = taylor_ring()
     # The rescaling of the equation, against the physical SiN ring.
     assert float(ring.group_index) == pytest.approx(NG, rel=4 * EPS)
@@ -74,19 +76,20 @@ def test_taylor_numbers_to_resonator_to_numbers():
     assert float(ring.waveguide.gamma) == pytest.approx(1.0, rel=1.6e-15)
     assert float(ring.coupling) == pytest.approx(KAPPA_EX * T_R, rel=4 * EPS)
     p = ring.coupled_mode_parameters(ring.grid(N))
-    # Round trip of a bijection made of a few flops: 3 x measured, see below.
-    assert float(p.d1) == pytest.approx(D1, rel=1e-15)
-    assert float(p.d2) == pytest.approx(DK[0], rel=1e-15)
-    assert float(p.g0.real) == pytest.approx(G0, rel=1e-15)
-    assert float(p.intrinsic_linewidth) == pytest.approx(KAPPA_0, rel=1e-15)
-    assert float(p.external_linewidth) == pytest.approx(KAPPA_EX, rel=1e-15)
-    assert float(p.linewidth) == pytest.approx(KAPPA_0 + KAPPA_EX, rel=1e-15)
-    assert float(p.round_trip_time) == pytest.approx(T_R, rel=1e-15)
+    # Round trip of a bijection made of a few flops: measured relative error 0 on
+    # each of the seven values below; bound the floor of 3 eps.
+    assert float(p.d1) == pytest.approx(D1, rel=3 * EPS)
+    assert float(p.d2) == pytest.approx(DK[0], rel=3 * EPS)
+    assert float(p.g0.real) == pytest.approx(G0, rel=3 * EPS)
+    assert float(p.intrinsic_linewidth) == pytest.approx(KAPPA_0, rel=3 * EPS)
+    assert float(p.external_linewidth) == pytest.approx(KAPPA_EX, rel=3 * EPS)
+    assert float(p.linewidth) == pytest.approx(KAPPA_0 + KAPPA_EX, rel=3 * EPS)
+    assert float(p.round_trip_time) == pytest.approx(T_R, rel=3 * EPS)
     # D_int is the Taylor series at omega_0 + mu D_1, written out independently.
     assert rel(p.integrated_dispersion, dint_taylor(MU)) <= 1.6e-15
 
 
-def test_mode_coefficient_is_the_coupled_mode_one():
+def test_l20_mode_coefficient_is_the_coupled_mode_one():
     # c_mu = [-theta/2 + L D(Omega) + i (t_R - T_w) Omega] / t_R must be
     # -kappa/2 - i D_int(mu) once T_w = t_R: the equation is the coupled-mode model.
     ring = taylor_ring()
@@ -98,7 +101,7 @@ def test_mode_coefficient_is_the_coupled_mode_one():
     assert rel(coeff, want) <= 1.6e-15  # 3 x 5.4e-16
 
 
-def test_length_is_free():
+def test_l20_length_is_free():
     # At fixed numbers the equation does not depend on L.
     base = taylor_ring()
     pb = base.coupled_mode_parameters(base.grid(N))
@@ -117,7 +120,7 @@ def test_length_is_free():
         )
 
 
-def test_threshold_power_two_forms():
+def test_l20_threshold_power_two_forms():
     ring = taylor_ring()
     grid = ring.grid(16)
     p = ring.coupled_mode_parameters(grid)
@@ -130,7 +133,7 @@ def test_threshold_power_two_forms():
     assert float(p.threshold_power) == pytest.approx(pth, rel=4 * EPS)
 
 
-def test_table_round_trip():
+def test_l20_table_round_trip():
     ring = taylor_ring()
     p = ring.coupled_mode_parameters(ring.grid(N))
     again = kx.Resonator.from_coupled_mode(p, length=ring.length)
@@ -161,7 +164,7 @@ def test_table_round_trip():
     assert abs(float(q.d2) - (float(p.d2) - DK[2] / 12)) <= 2.8e-3
 
 
-def test_integrated_dispersion_input_with_traced_values():
+def test_l20_integrated_dispersion_input_with_traced_values():
     ring = taylor_ring()
     p = ring.coupled_mode_parameters(ring.grid(N))
 
@@ -183,18 +186,19 @@ def test_integrated_dispersion_input_with_traced_values():
     assert float(gamma) == pytest.approx(1.0, rel=1.6e-15)
 
 
-def test_complex_g0_gives_two_photon_loss():
+def test_l20_complex_g0_gives_two_photon_loss():
     ring = taylor_ring(g0=G0 * (1 + 0.1j))
     assert complex(ring.waveguide.gamma) == pytest.approx(1.0 + 0.1j, rel=1.6e-15)
     p = ring.coupled_mode_parameters(ring.grid(16))
-    assert complex(p.g0) == pytest.approx(G0 * (1 + 0.1j), rel=1e-15)
+    # R: measured relative error 0; bound the floor of 3 eps
+    assert complex(p.g0) == pytest.approx(G0 * (1 + 0.1j), rel=3 * EPS)
     # Only Re g0 sets the threshold.
     assert float(p.threshold_power) == pytest.approx(
         (KAPPA_0 + KAPPA_EX) ** 2 * hbar * W0 / (8 * 0.5 * G0), rel=4 * EPS
     )
 
 
-def test_raman_and_shock_pass_through():
+def test_l20_raman_and_shock_pass_through():
     ring = taylor_ring(shock_time=2e-15, raman=kx.DampedOscillator())
     assert float(ring.waveguide.shock_time) == 2e-15
     assert isinstance(ring.waveguide.raman, kx.DampedOscillator)
@@ -203,14 +207,14 @@ def test_raman_and_shock_pass_through():
 # ---- error paths
 
 
-def test_exactly_one_dispersion_argument():
+def test_l21_exactly_one_dispersion_argument():
     with pytest.raises(ValueError, match="exactly one"):
         taylor_ring(integrated_dispersion=np.zeros(8))
     with pytest.raises(ValueError, match="exactly one"):
         taylor_ring(dispersion=None)
 
 
-def test_table_needs_concrete_d1():
+def test_l21_table_needs_concrete_d1():
     dint = jnp.zeros(8)
 
     def build(d1):
@@ -220,14 +224,14 @@ def test_table_needs_concrete_d1():
         jax.jit(build)(D1)
 
 
-def test_integrated_dispersion_at_zero_is_zero():
+def test_l20_integrated_dispersion_at_zero_is_zero():
     dint = np.zeros(8)
     dint[0] = 1.0
     with pytest.raises(ValueError, match=r"D_int\(0\)"):
         taylor_ring(dispersion=None, integrated_dispersion=dint)
 
 
-def test_integrated_dispersion_shape():
+def test_l20_integrated_dispersion_shape():
     with pytest.raises(ValueError, match="integrated_dispersion"):
         taylor_ring(dispersion=None, integrated_dispersion=np.zeros((4, 4)))
     with pytest.raises(ValueError, match="4"):
@@ -235,12 +239,12 @@ def test_integrated_dispersion_shape():
 
 
 @pytest.mark.parametrize("kex", [0.0, -1e6, 2 / T_R])
-def test_coupling_outside_unit_interval(kex):
+def test_l21_coupling_outside_unit_interval(kex):
     with pytest.raises(ValueError, match="coupling"):
         taylor_ring(external_linewidth=kex)
 
 
-def test_params_supply_every_number():
+def test_l20_params_supply_every_number():
     ring = taylor_ring()
     p = ring.coupled_mode_parameters(ring.grid(16))
     with pytest.raises(ValueError, match="params"):
@@ -251,7 +255,7 @@ def test_params_supply_every_number():
         kx.Resonator.from_coupled_mode(carrier_frequency=F0, length=LENGTH)
 
 
-def test_table_ring_refuses_a_grid_beyond_its_nodes():
+def test_l21_table_ring_refuses_a_grid_beyond_its_nodes():
     ring = taylor_ring()
     p = ring.coupled_mode_parameters(ring.grid(16))
     table = kx.Resonator.from_coupled_mode(p, length=LENGTH)
@@ -312,7 +316,7 @@ def recipe(z):
     return d1, d2, g0, pth
 
 
-def test_fixture_loads_without_gfem():
+def test_l20_fixture_loads_without_gfem():
     import sys
 
     z = np.load(DATA)
@@ -321,7 +325,7 @@ def test_fixture_loads_without_gfem():
     assert "gfem" not in sys.modules
 
 
-def test_bent_ring_reproduces_the_printed_table():
+def test_l20_bent_ring_reproduces_the_printed_table():
     ring, _ = bent_ring("taylor")
     p = ring.coupled_mode_parameters(ring.grid(8))
     # The recipe page prints 1136.9 GHz, 341.1 MHz, 293.2 Hz and 10.273 mW: the
@@ -332,7 +336,7 @@ def test_bent_ring_reproduces_the_printed_table():
     assert abs(float(p.threshold_power) * 1e3 - 10.273) <= 0.0005
 
 
-def test_bent_ring_taylor_route_equals_the_recipe_arithmetic():
+def test_l20_bent_ring_taylor_route_equals_the_recipe_arithmetic():
     ring, z = bent_ring("taylor")
     d1, d2, g0, pth = recipe(z)
     p = ring.coupled_mode_parameters(ring.grid(8))
@@ -344,7 +348,7 @@ def test_bent_ring_taylor_route_equals_the_recipe_arithmetic():
     assert float(p.threshold_power) == pytest.approx(pth, rel=4 * EPS)
 
 
-def test_bent_ring_table_route():
+def test_l20_bent_ring_table_route():
     ring, z = bent_ring("table")
     d1, d2, g0, pth = recipe(z)
     p = ring.coupled_mode_parameters(ring.grid(8))
@@ -358,7 +362,7 @@ def test_bent_ring_table_route():
     assert float(p.threshold_power) == pytest.approx(pth, rel=4 * EPS)
 
 
-def test_bent_ring_table_to_numbers_to_table():
+def test_l20_bent_ring_table_to_numbers_to_table():
     ring, _ = bent_ring("table")
     grid = ring.grid(8)
     p = ring.coupled_mode_parameters(grid)

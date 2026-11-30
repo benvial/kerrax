@@ -94,7 +94,7 @@ def test_grid_has_one_bin_per_resonance_at_the_carrier():
     assert r.grid(128, carrier_frequency=F0) == g
 
 
-def test_grid_without_any_carrier_is_refused():
+def test_l21_grid_without_any_carrier_is_refused():
     wg = kx.Waveguide(dispersion=[BETA2], gamma=1.0)
     r = kx.Resonator(waveguide=wg, length=LENGTH, coupling=THETA, group_index=NG)
     with pytest.raises(ValueError, match="carrier"):
@@ -102,7 +102,7 @@ def test_grid_without_any_carrier_is_refused():
     assert r.grid(64, carrier_frequency=F0).carrier_frequency == pytest.approx(F0)
 
 
-def test_grid_of_a_traced_resonator_is_refused():
+def test_l21_grid_of_a_traced_resonator_is_refused():
     def f(length):
         return ring(length=length).grid(64).time_window
 
@@ -130,12 +130,12 @@ def test_grid_of_a_traced_resonator_is_refused():
         ({"coupling": [0.1, 0.2]}, ValueError, "scalar"),
     ],
 )
-def test_resonator_refuses_bad_values(changes, exc, text):
+def test_l21_resonator_refuses_bad_values(changes, exc, text):
     with pytest.raises(exc, match=text):
         ring(**changes)
 
 
-def test_tabulated_coupling_is_refused_with_a_reason():
+def test_l21_tabulated_coupling_is_refused_with_a_reason():
     tab = kx.Tabulated(np.linspace(W0 * 0.9, W0 * 1.1, 8), np.full(8, THETA))
     with pytest.raises(
         TypeError, match="frequency-dependent coupling is not supported"
@@ -143,7 +143,7 @@ def test_tabulated_coupling_is_refused_with_a_reason():
         ring(coupling=tab)
 
 
-def test_table_dispersion_refuses_a_group_index_with_the_remedy():
+def test_l21_table_dispersion_refuses_a_group_index_with_the_remedy():
     with pytest.raises(ValueError, match="drop group_index"):
         kx.Resonator(
             waveguide=table_guide(), length=LENGTH, coupling=THETA, group_index=NG
@@ -173,7 +173,16 @@ def test_resonator_repr_is_physical():
     assert "e-0" not in text.split("waveguide")[0]
 
 
-def test_pump_refuses_negative_power_and_bad_detuning():
+def test_resonator_repr_of_a_table_resonator_has_the_round_trip_time_and_fsr():
+    r_tab = kx.Resonator(waveguide=table_guide(), length=LENGTH, coupling=THETA)
+    text = repr(r_tab)
+    tr = float(rs._round_trip_time(r_tab, W0))
+    assert f"round_trip_time={tr * 1e12:.6g} ps" in text
+    assert f"free_spectral_range={1e-9 / tr:.6g} GHz" in text
+    assert "group_index" not in text
+
+
+def test_l21_pump_refuses_negative_power_and_bad_detuning():
     kx.Pump(power=0.0, detuning=1e9)  # a cold-cavity ring-down is allowed
     with pytest.raises(ValueError, match="power"):
         kx.Pump(power=-1e-3, detuning=0.0)
@@ -183,7 +192,7 @@ def test_pump_refuses_negative_power_and_bad_detuning():
         kx.Pump(power=1e-3j, detuning=0.0)
 
 
-def test_detuning_scan_refuses_bad_knots():
+def test_l21_detuning_scan_refuses_bad_knots():
     kx.DetuningScan(t=[0.0, 1e-6, 1e-6, 2e-6], detuning=[0.0, 1.0, 2.0, 3.0])  # a jump
     kx.DetuningScan(t=[0.0], detuning=[5.0])
     with pytest.raises(ValueError, match="non-decreasing"):
@@ -235,7 +244,7 @@ def test_normalised_round_trip_and_definitions():
     assert abs(float(pump.power) / (6.0 * p_th) - 1) <= 16 * EPS
 
 
-def test_normalised_of_a_scan_is_refused():
+def test_l21_normalised_of_a_scan_is_refused():
     r = ring()
     g = r.grid(64)
     scan = kx.DetuningScan(t=[0.0, 1.0], detuning=[0.0, 1.0])
@@ -532,7 +541,7 @@ def test_traced_resonator_skips_the_concrete_checks():
     assert float(f(LENGTH)) == LENGTH
 
 
-def test_field_shape_is_checked():
+def test_l21_field_shape_is_checked():
     r = ring()
     g = r.grid(64)
     rs._check_resonator_grid(r, g, jnp.zeros(64, complex))
@@ -542,14 +551,14 @@ def test_field_shape_is_checked():
         rs._check_resonator_grid(r, g, jnp.zeros(32, complex))
 
 
-def test_waveguide_carrier_check_is_applied():
+def test_l21_waveguide_carrier_check_is_applied():
     r = ring()
     g = kx.Grid.from_frequency(64, LENGTH * NG / c, 1.001 * F0)
     with pytest.raises(ValueError, match="carrier"):
         rs._check_resonator_grid(r, g)
 
 
-def test_table_band_is_checked_beyond_half_a_mode_spacing():
+def test_l21_table_band_is_checked_beyond_half_a_mode_spacing():
     n = 64
     tr = LENGTH * NG / c
     half = math.pi / tr

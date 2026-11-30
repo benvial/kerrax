@@ -21,7 +21,7 @@ from kerrax._resonator import (
     _check_resonator_grid,
     _round_trip_time,
 )
-from kerrax._steppers import Medium, ScanKnots
+from kerrax._steppers import Medium, ScanKnots, scan_detuning
 from kerrax._stepping import (
     T_AXIS,
     _check_schedule,
@@ -121,10 +121,14 @@ class EvolutionResult(LineObservables):
 
     @property
     def detuning(self) -> Array:
-        r"""The detuning $\omega_0-\omega_p$ in rad/s at each snapshot, ``(m,)``."""
+        r"""The detuning $\omega_0-\omega_p$ in rad/s at each snapshot, ``(m,)``.
+
+        At a jump of a scan (a repeated knot time) a snapshot on the knot reports
+        the value after the jump, the one the run integrates from there.
+        """
         det = self.pump.detuning
         if isinstance(det, DetuningScan):
-            return jnp.interp(self.t, det.t, det.detuning)
+            return scan_detuning(ScanKnots(det.t, det.detuning), self.t)
         return jnp.broadcast_to(det, self.t.shape)
 
     @property
