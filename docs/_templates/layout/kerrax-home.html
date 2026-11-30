@@ -1,0 +1,55 @@
+{#- kerrax custom layout: the front page, selected by `layout: kerrax-home` in index.md's front matter
+    (Shibuya's page.html extends 'layout/' + meta.layout + '.html').
+    Header: the site-head partial with the same nav links as every other page, over the hero (kerrax-home.css
+    lays it on the night ground); kerrax_home drops the drawer's site tree.
+    Body: static copy in this template; from the build (conf.py):
+      kerrax_front_cells  the diagram rows and their captions (_static/front/front.json, fallback: the cell names)
+      kerrax_code_panel   the soliton-comb example's solve, highlighted
+    The hero image and the diagram cells are files under _static/front/. -#}
+{%- extends "layout.html" -%}
+
+{%- block extrahead %}
+  {{ super() }}
+  {% include "components/meta-opengraph.html" %}
+  <link rel="stylesheet" href="{{ pathto('_static/kerrax-home.css', 1) }}">
+{%- endblock %}
+
+{%- block document -%}
+<div class="kerrax-home">
+  {%- set kerrax_home = True -%}
+  <section class="hero" style="background-image: var(--scrim), url('{{ pathto('_static/front/waterfall.webp', 1) }}')">
+    {% include "partials/site-head.html" with context %}
+    <div class="hero-copy">
+      <h1>Differentiable nonlinear optics,<br><em>from fibres to microcombs.</em></h1>
+      <p class="subline">GNLSE and Lugiato&ndash;Lefever propagation in JAX, with exact gradients.</p>
+    </div>
+    <dl class="strip">
+      <div><dt>Fibres</dt><dd>GNLSE</dd></div>
+      <div><dt>Resonators</dt><dd>Lugiato&ndash;Lefever</dd></div>
+      <div><dt>Gradients</dt><dd>jax.grad, end to end</dd></div>
+      <div><dt>Hardware</dt><dd>CPU &middot; GPU</dd></div>
+      <div><dt>Companion</dt><dd><a href="https://github.com/benvial/gfem">gfem</a> adapter</dd></div>
+    </dl>
+  </section>
+  <main id="kerrax-home" class="kerrax-home-main">
+    <p class="offer">Propagate pulses and pump rings in a single differentiable call: dispersion, Kerr and Raman in, spectra, solitons and their sensitivities out.</p>
+    <div class="cells" role="list">
+      {%- for row in kerrax_front_cells %}
+      <div class="row-label" role="listitem">{{ row.label }}</div>
+      {%- for cell in row.cells %}
+      <figure class="cell" role="listitem">
+        <figcaption>{{ cell.caption }}</figcaption>
+        <img class="only-light" src="{{ pathto('_static/front/cells/' ~ cell.name ~ '-light.svg', 1) }}" alt="" width="400" height="320" loading="lazy">
+        <img class="only-dark" src="{{ pathto('_static/front/cells/' ~ cell.name ~ '-dark.svg', 1) }}" alt="" width="400" height="320" loading="lazy">
+      </figure>
+      {%- endfor %}
+      {%- endfor %}
+    </div>
+    <div class="code-panel">
+      {{ kerrax_code_panel }}
+    </div>
+    <p class="cta"><a class="btn" href="{{ pathto('get-started') }}">Get started</a></p>
+  </main>
+  {% include "partials/site-foot.html" %}
+</div>
+{%- endblock -%}

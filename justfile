@@ -2,6 +2,8 @@
 
 set shell := ["bash", "-eo", "pipefail", "-c"]
 
+docs_env := "uv run --python 3.13 --group site"
+
 # List the recipes.
 default:
     @just --list
@@ -26,3 +28,12 @@ test *args:
 # Run the verification tier (about ten minutes), or the pytest arguments given.
 verify *args:
     uv run pytest -m verification {{ args }}
+
+# Build the site (strict, then the Pagefind index) into docs/_build/html.
+docs:
+    {{ docs_env }} sphinx-build -n -W --keep-going docs docs/_build/html
+    {{ docs_env }} python -m pagefind --site docs/_build/html
+
+# Build the site, then serve it at http://localhost:8000.
+serve: docs
+    {{ docs_env }} python -m http.server --directory docs/_build/html 8000
