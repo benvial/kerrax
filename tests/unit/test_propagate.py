@@ -413,6 +413,15 @@ def test_solver_options_and_schedule_are_hashable_pytrees():
         fractions=uniform(4), accepted=jnp.asarray([4]), rejected=jnp.asarray([0])
     )
     assert len(jax.tree_util.tree_leaves(sched)) == 3
+    # no block option: a schedule never exposes the replay's blocks, so the field set
+    # is the five solver fields and a new knob fails here
+    assert set(kx.SolverOptions.__dataclass_fields__) == {
+        "method",
+        "rtol",
+        "atol",
+        "max_steps",
+        "throw",
+    }
     assert sched.replace(method="split_step").method == "split_step"
 
 
@@ -552,6 +561,9 @@ def test_adaptive_two_soliton_snapshots_follow_the_exact_solution(method):
         exact = np.sqrt(P1) * satsuma_yajima(xi, tau)
         assert rel(res.envelope[j], exact) <= bound, (xi, method)
     assert int(res.schedule.accepted.sum()) == int(res.n_steps)
+    # the schedule keeps one row of max_steps slots per position, whatever the
+    # replay's blocks
+    assert res.schedule.fractions.shape == (len(xis), 1024)
     # each segment's fractions sum to one up to round-off (K eps with K <= 1024)
     sums = np.asarray(res.schedule.fractions).sum(axis=1)
     assert np.max(np.abs(sums - 1)) < 1024 * EPS

@@ -11,7 +11,7 @@ import scipy.constants
 import scipy.integrate
 
 import kerrax as kx
-from kerrax import _planner
+from kerrax import _planner, _replay
 from kerrax._constants import HBAR, C
 from kerrax._replay import replay
 from kerrax._steppers import (
@@ -296,6 +296,131 @@ def test_replay_gradient_of_the_scan_matches_finite_differences():
         ]
     )
     np.testing.assert_allclose(g, fd, rtol=1e-7, atol=1e-9)
+
+
+# -- block replay: edge shapes against the single-block replay -----------------------
+
+BLOCK_K = 13  # prime: B = 4 blocks of 4 slots, 3 padding slots in the last block
+
+
+def _single_block(monkeypatch):
+    """Force one block of K slots: numerically the flat replay (the reference)."""
+    monkeypatch.setattr(_replay, "_block_shape", lambda k: (1, k))
+
+
+def _edge_patterns(k):
+    """Used slots per pattern, for the natural block size (call before patching)."""
+    b = _replay._block_shape(k)[1]
+    return {
+        "n=1": [0],
+        "n=B": list(range(b)),
+        "n=B+1": list(range(b + 1)),
+        "n=K": list(range(k)),
+        "gap": [0, k - 1],
+        # a used slot inside a block whose first slot is padding
+        "interior": [b + 1],
+        "tail": [k - 1],
+    }
+
+
+def _edge_fractions(k, used):
+    # segment 1 has zero length and an all-zero row; segment 2 is full
+    f = np.zeros((3, k))
+    f[0, used] = 1.0 / len(used)
+    f[2, :] = 1.0 / k
+    return jnp.asarray(f)
+
+
+def _edge_runs(k, patterns, method="rk4ip"):
+    """Forward and gradient per pattern; fractions traced, one jit per call."""
+    params = {
+        "s0": jnp.asarray([U0], dtype=jnp.complex128),
+        "dz": jnp.asarray([1.2, 0.0, 1.8]),
+        "w": jnp.asarray(SCAN_W),
+        "g": jnp.asarray(0.3 + 0.0j),
+    }
+
+    def loss(p, fr):
+        m = _scalar_medium(scan_w=p["w"])._replace(gamma=p["g"])
+        out = replay(p["s0"], p["dz"], fr, m, method)
+        return jnp.sum(jnp.abs(out) ** 2), out
+
+    fn = jax.jit(jax.value_and_grad(loss, has_aux=True))
+    res = {}
+    for name, used in patterns.items():
+        (_, out), g = fn(params, _edge_fractions(k, used))
+        flat = np.concatenate(
+            [np.atleast_1d(np.asarray(x)).ravel() for x in jax.tree_util.tree_leaves(g)]
+        )
+        res[name] = (np.asarray(out), flat)
+    return res
+
+
+def test_block_replay_matches_the_single_block_replay_on_edge_shapes(monkeypatch):
+    patterns = _edge_patterns(BLOCK_K)
+    block = _edge_runs(BLOCK_K, patterns)
+    _single_block(monkeypatch)
+    single = _edge_runs(BLOCK_K, patterns)
+    assert set(block) == {"n=1", "n=B", "n=B+1", "n=K", "gap", "interior", "tail"}
+    for name in block:
+        out_b, g_b = block[name]
+        out_s, g_s = single[name]
+        # R: one rounding per step in the forward, 3 n eps relative, n <= 26 steps
+        # (measured 0).
+        assert np.max(np.abs(out_b - out_s)) <= 3 * 26 * EPS * np.max(np.abs(out_s)), (
+            name
+        )
+        # R: regrouping the reverse sums by block; normwise over the gradient of
+        # (s0, dz, scan w, gamma), 3 x the worst of a 110-case sweep (2.8 eps),
+        # 1.9e-15.
+        assert np.linalg.norm(g_b - g_s) <= 1.9e-15 * np.linalg.norm(g_s), name
+
+
+def test_single_slot_blocks_equal_two_direct_steps():
+    w = jnp.asarray(SCAN_W)
+    s0 = jnp.asarray([U0], dtype=jnp.complex128)
+
+    def medium(w):
+        return _scalar_medium(scan_w=w)._replace(gamma=jnp.asarray(0.3 + 0.0j))
+
+    def via_replay(w):
+        return replay(s0, jnp.asarray([1.2, 1.8]), jnp.ones((2, 1)), medium(w), "rk4ip")
+
+    def direct(w):
+        a = rk4ip_step(s0, 1.2, medium(w), t=0.0)
+        b = rk4ip_step(a, 1.8, medium(w), t=1.2)
+        return jnp.stack([a, b])
+
+    fa, fb = jax.jit(via_replay)(w), jax.jit(direct)(w)
+    # R: the same two steps, rounding of two steps: 3 x 2 eps relative (measured 0).
+    assert np.max(np.abs(fa - fb)) <= 3 * 2 * EPS * np.max(np.abs(fb))
+
+    def loss(f):
+        return lambda w: jnp.sum(jnp.abs(f(w)) ** 2)
+
+    ga = jax.jit(jax.grad(loss(via_replay)))(w)
+    gb = jax.jit(jax.grad(loss(direct)))(w)
+    # R: program structure differs (scan and cond against straight code), measured
+    # 27.5 eps normwise, x3 = 1.8e-14.
+    assert np.linalg.norm(ga - gb) <= 1.8e-14 * np.linalg.norm(gb)
+
+
+def test_block_shape_invariants_for_every_budget():
+    for k in range(1, 100_001):
+        n_b, b = _replay._block_shape(k)
+        assert b * b >= k > (b - 1) ** 2
+        assert n_b == -(-k // b)
+        assert 0 <= n_b * b - k < b
+        assert n_b <= b
+
+
+@pytest.mark.parametrize(
+    ("k", "want"),
+    [(1, (1, 1)), (5, (2, 3)), (13, (4, 4)), (16, (4, 4)), (400, (20, 20)),
+     (512, (23, 23)), (20000, (141, 142))],
+)  # fmt: skip
+def test_block_shape_spot_pairs(k, want):
+    assert _replay._block_shape(k) == want
 
 
 # -- messages and checks by axis -----------------------------------------------------
