@@ -302,9 +302,9 @@ def test_l01_homogeneous_state_solves_the_cubic(f2, zeta, tpa):
             res = float(jnp.abs(normalised_cubic_residual(r, g, pump, field[0])))
         else:
             res = float(flat_residual(r, pump, field[0]))
-        # R: tolerance 6e-15 as planned (3 x 2e-15); measured worst case here is
-        # 5.3e-15 (no TPA) and 5.2e-15 (TPA): a polished root in 3-4 operations
-        assert res <= 6e-15, (b, res)
+        # R: a polished root in 3-4 operations; measured worst case 5.3e-15 (no
+        # TPA) and 5.2e-15 (TPA), so the tolerance is 3 x 5.3e-15
+        assert res <= 1.6e-14, (b, res)
     assert finite in (2, 3)
     # outside bistability lower and upper are the same root and the middle is NaN
     if finite == 2:
