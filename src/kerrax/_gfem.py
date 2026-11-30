@@ -1,13 +1,13 @@
 r"""Read gfem's mode-solver results (numpy and jax only; gfem is never imported).
 
 gfem's mode travels as
-$e^{-\gamma s}e^{+i\omega t}=e^{-\alpha_f s}e^{i(\omega t-\beta s)}$ with
-$\gamma=\alpha_f+i\beta$ (1/m); kerrax's as $e^{i(\beta z-\omega t)}e^{-\alpha_f z}$.
-The same real $\beta$ and field attenuation $\alpha_f$ therefore give
-$\beta=\mathrm{Im}\,\gamma^\mathrm{gfem}$, the power attenuation
-$\alpha=2\,\mathrm{Re}\,\gamma^\mathrm{gfem}$ and the dispersion coefficients
-$\beta_k=\mathrm{Re}\,\beta_k^\mathrm{gfem}$; the nonlinear coefficient, already
-in $e^{-i\omega t}$, is copied. Frequencies are static (they fix the row order
+:math:`e^{-\gamma s}e^{+i\omega t}=e^{-\alpha_f s}e^{i(\omega t-\beta s)}` with
+:math:`\gamma=\alpha_f+i\beta` (1/m); kerrax's as :math:`e^{i(\beta z-\omega
+t)}e^{-\alpha_f z}`. The same real :math:`\beta` and field attenuation :math:`\alpha_f`
+therefore give :math:`\beta=\mathrm{Im}\,\gamma^\mathrm{gfem}`, the power attenuation
+:math:`\alpha=2\,\mathrm{Re}\,\gamma^\mathrm{gfem}` and the dispersion coefficients
+:math:`\beta_k=\mathrm{Re}\,\beta_k^\mathrm{gfem}`; the nonlinear coefficient, already
+in :math:`e^{-i\omega t}`, is copied. Frequencies are static (they fix the row order
 and the carrier row); values may be traced and only meet ``jnp`` operations and
 static gathers, so a gradient flows from gfem's arrays to the outputs.
 """
@@ -66,21 +66,21 @@ def gfem_parameters_from_arrays(
 
     Args:
         frequency: Row frequencies in Hz (static, any order), shape ``(n,)``.
-        propagation_constant: gfem's complex $\gamma=\alpha_f+i\beta$ in 1/m
+        propagation_constant: gfem's complex :math:`\gamma=\alpha_f+i\beta` in 1/m
             (``PortModeResult.gamma``), shape ``(n,)``. Not the nonlinear
             coefficient.
-        gamma_nl: gfem's complex $\gamma_\mathrm{NL}$ in 1/(W m)
+        gamma_nl: gfem's complex :math:`\gamma_\mathrm{NL}` in 1/(W m)
             (``KerrNonlinearity.gamma_nl``), shape ``(n,)``, or ``None``. For
-            a 2D line port it is in 1/W and $|A|^2$ is read as W/m; only the
-            product $\gamma|A|^2$ in 1/m matters.
-        carrier_frequency: Hz; must equal a row to $10^{-9}$ relative.
-        beta_2: gfem's complex $\beta_2$ in s$^2$/m, or ``None``.
-        beta_3: gfem's complex $\beta_3$ in s$^3$/m, or ``None``.
+            a 2D line port it is in 1/W and :math:`|A|^2` is read as W/m; only the
+            product :math:`\gamma|A|^2` in 1/m matters.
+        carrier_frequency: Hz; must equal a row to :math:`10^{-9}` relative.
+        beta_2: gfem's complex :math:`\beta_2` in :math:`\mathrm{s}^2`/m, or ``None``.
+        beta_3: gfem's complex :math:`\beta_3` in :math:`\mathrm{s}^3`/m, or ``None``.
 
     Returns:
         A dict with ``carrier_frequency`` (float, the row's value),
         ``nonlinear_coefficient`` (0-d complex or ``None``),
-        ``dispersion_coefficients`` ($(\beta_2,\beta_3)$ real at the carrier row,
+        ``dispersion_coefficients`` (:math:`(\beta_2,\beta_3)` real at the carrier row,
         ``(1,)`` without ``beta_3``, ``None`` without ``beta_2``),
         ``carrier_alpha`` (0-d, 1/m), and over the rows sorted ascending
         ``angular_frequency`` (static NumPy, rad/s), ``phase_constant``

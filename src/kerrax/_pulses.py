@@ -37,20 +37,22 @@ def sech_pulse(
 ) -> Array:
     r"""A hyperbolic-secant pulse envelope on ``grid``, complex128 of shape ``(N,)``.
 
-    $$A=\sqrt{P_0}\,\mathrm{sech}\!\Big(\frac{T-T_c}{T_0}\Big)\,
-    e^{-iC(T-T_c)^2/(2T_0^2)},\qquad
-    \mathrm{FWHM}=2\,\mathrm{arccosh}(\sqrt2)\,T_0 .$$
+    .. math::
 
-    The chirp $C$ is Agrawal's: the instantaneous frequency offset is
-    $CT/T_0^2$, so $C>0$ is an up-chirp. All floats are differentiable.
+        A=\sqrt{P_0}\,\mathrm{sech}\!\Big(\frac{T-T_c}{T_0}\Big)\,
+        e^{-iC(T-T_c)^2/(2T_0^2)},\qquad
+        \mathrm{FWHM}=2\,\mathrm{arccosh}(\sqrt2)\,T_0 .
+
+    The chirp :math:`C` is Agrawal's: the instantaneous frequency offset is
+    :math:`CT/T_0^2`, so :math:`C>0` is an up-chirp. All floats are differentiable.
 
     Args:
         grid: The grid.
-        peak_power: Peak power $P_0$ in W.
-        t0: Width parameter $T_0$ in s (exactly one of ``t0`` and ``fwhm``).
+        peak_power: Peak power :math:`P_0` in W.
+        t0: Width parameter :math:`T_0` in s (exactly one of ``t0`` and ``fwhm``).
         fwhm: Full width at half maximum of the power in s.
-        chirp: Chirp $C$ (dimensionless).
-        delay: Pulse centre $T_c$ in s; positive is later.
+        chirp: Chirp :math:`C` (dimensionless).
+        delay: Pulse centre :math:`T_c` in s; positive is later.
 
     Raises:
         ValueError: not exactly one of ``t0`` and ``fwhm``.
@@ -73,19 +75,21 @@ def gaussian_pulse(
 ) -> Array:
     r"""A Gaussian pulse envelope on ``grid``, complex128 of shape ``(N,)``.
 
-    $$A=\sqrt{P_0}\,e^{-(1+iC)(T-T_c)^2/(2T_0^2)},\qquad
-    \mathrm{FWHM}=2\sqrt{\ln2}\,T_0 .$$
+    .. math::
 
-    The chirp $C$ is Agrawal's: the instantaneous frequency offset is
-    $CT/T_0^2$, so $C>0$ is an up-chirp. All floats are differentiable.
+        A=\sqrt{P_0}\,e^{-(1+iC)(T-T_c)^2/(2T_0^2)},\qquad
+        \mathrm{FWHM}=2\sqrt{\ln2}\,T_0 .
+
+    The chirp :math:`C` is Agrawal's: the instantaneous frequency offset is
+    :math:`CT/T_0^2`, so :math:`C>0` is an up-chirp. All floats are differentiable.
 
     Args:
         grid: The grid.
-        peak_power: Peak power $P_0$ in W.
-        t0: Width parameter $T_0$ in s (exactly one of ``t0`` and ``fwhm``).
+        peak_power: Peak power :math:`P_0` in W.
+        t0: Width parameter :math:`T_0` in s (exactly one of ``t0`` and ``fwhm``).
         fwhm: Full width at half maximum of the power in s.
-        chirp: Chirp $C$ (dimensionless).
-        delay: Pulse centre $T_c$ in s; positive is later.
+        chirp: Chirp :math:`C` (dimensionless).
+        delay: Pulse centre :math:`T_c` in s; positive is later.
 
     Raises:
         ValueError: not exactly one of ``t0`` and ``fwhm``.

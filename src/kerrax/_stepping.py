@@ -1,6 +1,6 @@
 r"""The plan-then-replay machinery shared by the GNLSE and slow-time evolution.
 
-The evolution variable is a position $z$ (m) or a time $t$ (s); an
+The evolution variable is a position :math:`z` (m) or a time :math:`t` (s); an
 :class:`Axis` names it in every message. Nothing here knows the equation: the
 medium comes from a static builder callable ``build(params, grid)``, so one
 jitted plan-and-replay serves every caller, and a new equation only supplies a
@@ -288,12 +288,12 @@ def run_planned(
 def _bad_segments(fractions: Array, zs: Array) -> Array:
     r"""Which segments a schedule does not cover, ``(m,)`` bool.
 
-    A segment of positive length is covered when its fractions lie in $[0,1]$
-    and sum to one. The sum of $K$ fractions $h_k/\Delta z$ and of the clipped
-    last one carries the rounding of each division, $\varepsilon/2$, and of
-    each running position $z+h_k$, $\varepsilon z_j/(2\Delta z_j)$ in units of
-    the segment; with $K+1$ terms and a factor two of margin the bound is
-    $(K+1)\varepsilon(1+z_j/\Delta z_j)$. A zero-length segment takes no
+    A segment of positive length is covered when its fractions lie in :math:`[0,1]`
+    and sum to one. The sum of :math:`K` fractions :math:`h_k/\Delta z` and of the
+    clipped last one carries the rounding of each division, :math:`\varepsilon/2`, and
+    of each running position :math:`z+h_k`, :math:`\varepsilon z_j/(2\Delta z_j)` in
+    units of the segment; with :math:`K+1` terms and a factor two of margin the bound is
+    :math:`(K+1)\varepsilon(1+z_j/\Delta z_j)`. A zero-length segment takes no
     step whatever its fractions. A decreasing or non-finite position is bad.
     """
     n_slots = fractions.shape[1]

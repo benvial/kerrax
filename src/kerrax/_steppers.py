@@ -1,44 +1,44 @@
 r"""One-step integrators of the GNLSE in the interaction picture.
 
-All steppers act on the internal spectrum $\tilde A=\mathrm{ifft}(A)$ (natural
+All steppers act on the internal spectrum :math:`\tilde A=\mathrm{ifft}(A)` (natural
 FFT order; see :mod:`kerrax._nonlinear`), where the linear propagator
-$e^{\hat D h}$ is a pointwise product. The equation is
-$\partial_z\tilde A=\hat D\tilde A+\hat N(\tilde A)$ and a step of length $h$
-(a Python or traced scalar, possibly zero or negative) maps $\tilde A(z)$ to
-$\tilde A(z+h)$.
+:math:`e^{\hat D h}` is a pointwise product. The equation is
+:math:`\partial_z\tilde A=\hat D\tilde A+\hat N(\tilde A)` and a step of length
+:math:`h` (a Python or traced scalar, possibly zero or negative) maps :math:`\tilde
+A(z)` to :math:`\tilde A(z+h)`.
 
 Two schemes are provided.
 
 * RK4IP, the fourth-order Runge-Kutta scheme in the interaction picture, with
   the embedded third-order estimate of the pair ERK4(3)-IP: one extra
-  nonlinear evaluation $k_5=h\hat N(\tilde A_{n+1})$ and the weights
-  $\hat b=(\tfrac16,\tfrac13,\tfrac13,\tfrac1{15},\tfrac1{10})$ give
-  $e=\tilde A^{(4)}_{n+1}-\tilde A^{(3)}_{n+1}=(k_4-k_5)/10$. With a drive
+  nonlinear evaluation :math:`k_5=h\hat N(\tilde A_{n+1})` and the weights
+  :math:`\hat b=(\tfrac16,\tfrac13,\tfrac13,\tfrac1{15},\tfrac1{10})` give
+  :math:`e=\tilde A^{(4)}_{n+1}-\tilde A^{(3)}_{n+1}=(k_4-k_5)/10`. With a drive
   the estimate adds the quadrature error of the drive (see below).
-* The symmetric split step $e^{\hat Dh/2}\,\mathcal N_h\,e^{\hat Dh/2}$ whose
-  nonlinear substep $\mathcal N_h$ is one classical RK4 step of
-  $\partial_z\tilde A=\hat N(\tilde A)$. Its error estimate is step doubling:
+* The symmetric split step :math:`e^{\hat Dh/2}\,\mathcal N_h\,e^{\hat Dh/2}` whose
+  nonlinear substep :math:`\mathcal N_h` is one classical RK4 step of
+  :math:`\partial_z\tilde A=\hat N(\tilde A)`. Its error estimate is step doubling:
   the difference of two half steps and one full step. The accepted solution is
   the two half steps.
 
 Two optional additions serve resonators. A ``drive`` is a constant additive term
 of the right-hand side (it enters every RK4 stage, never the linear flow). A
-``scan`` is a piecewise-linear uniform detuning $\Delta\omega(t)$ whose flow over
-$[a,b]$ is the scalar $e^{-i[\Phi(b)-\Phi(a)]}$ with $\Phi=\int_0^t\Delta\omega$
-in closed form; each step then takes its absolute start $t$ and uses two
-different half-step propagators. Without both, the operations are those of the
-autonomous scheme.
+``scan`` is a piecewise-linear uniform detuning :math:`\Delta\omega(t)` whose flow over
+:math:`[a,b]` is the scalar :math:`e^{-i[\Phi(b)-\Phi(a)]}` with
+:math:`\Phi=\int_0^t\Delta\omega` in closed form; each step then takes its absolute
+start :math:`t` and uses two different half-step propagators. Without both, the
+operations are those of the autonomous scheme.
 
-The drive is blind to the embedded RK4IP estimate: $k_4$ and $k_5$ both sit at
-the end of the step, so a constant $F$ cancels from $k_4-k_5$, and a field
-whose $\hat N$ is negligible (a cold cavity, vacuum noise) would be stepped
+The drive is blind to the embedded RK4IP estimate: :math:`k_4` and :math:`k_5` both sit
+at the end of the step, so a constant :math:`F` cancels from :math:`k_4-k_5`, and a
+field whose :math:`\hat N` is negligible (a cold cavity, vacuum noise) would be stepped
 across the whole horizon. In the end frame the RK4IP stages integrate
-$\int_0^hU(h,s)F\,\mathrm ds$, with $U(h,s)$ the linear flow (scan phase
-included) from $t+s$ to $t+h$, by Simpson's rule $S_h$ on the nodes
-$0,h/2,h$. The RK4IP estimate therefore adds $e_F=h(S_h-B_h)F$, with $B_h$
-Boole's rule on the quarter nodes: $S_h-B_h$ is the Simpson error to
-$O(h^7)$, two more exponentials and two more scan phases per step, no extra
-evaluation of $\hat N$. The solution itself is unchanged.
+:math:`\int_0^hU(h,s)F\,\mathrm ds`, with :math:`U(h,s)` the linear flow (scan phase
+included) from :math:`t+s` to :math:`t+h`, by Simpson's rule :math:`S_h` on the nodes
+:math:`0,h/2,h`. The RK4IP estimate therefore adds :math:`e_F=h(S_h-B_h)F`, with
+:math:`B_h` Boole's rule on the quarter nodes: :math:`S_h-B_h` is the Simpson error to
+:math:`O(h^7)`, two more exponentials and two more scan phases per step, no extra
+evaluation of :math:`\hat N`. The solution itself is unchanged.
 """
 
 from collections.abc import Callable
@@ -86,9 +86,9 @@ class Medium(NamedTuple):
 def _scan_pieces(knots: ScanKnots) -> tuple[Array, Array, Array, Array, Array]:
     """The pieces of the scan: ``dt``, then per piece start, phase, rate and curvature.
 
-    Piece 0 is the stretch before the first knot, piece $k+1$ starts at knot $k$;
-    the last knot has no slope of its own. Where two knots share a time the slope
-    is zero, so a jump keeps the phase continuous.
+    Piece 0 is the stretch before the first knot, piece :math:`k+1` starts at knot
+    :math:`k`; the last knot has no slope of its own. Where two knots share a time the
+    slope is zero, so a jump keeps the phase continuous.
     """
     kt, kw = knots.t, knots.omega
     dt = jnp.diff(kt)
@@ -105,12 +105,14 @@ def _scan_pieces(knots: ScanKnots) -> tuple[Array, Array, Array, Array, Array]:
 
 
 def scan_phase(knots: ScanKnots, t: Array) -> Array:
-    r"""$\Phi(t)=\int_0^t\Delta\omega\,\mathrm dt'$ for a piecewise-linear detuning.
+    r""":math:`\Phi(t)=\int_0^t\Delta\omega\,\mathrm dt'`.
+
+    The detuning is piecewise linear.
 
     Cumulative trapezoids over the knots, a quadratic inside each interval, and
-    the end values held constant outside (linear in $t$). Where two knots share
-    a time the slope is taken as zero, so a jump keeps $\Phi$ continuous; a
-    decreasing pair gives NaN. Differentiable in $t$, the knot times and the
+    the end values held constant outside (linear in :math:`t`). Where two knots share
+    a time the slope is taken as zero, so a jump keeps :math:`\Phi` continuous; a
+    decreasing pair gives NaN. Differentiable in :math:`t`, the knot times and the
     knot values.
 
     Args:
@@ -126,7 +128,7 @@ def scan_phase(knots: ScanKnots, t: Array) -> Array:
 
 
 def scan_detuning(knots: ScanKnots, t: Array) -> Array:
-    r"""$\Delta\omega(t)=\mathrm d\Phi/\mathrm dt$ from the right, for any ``t``.
+    r""":math:`\Delta\omega(t)=\mathrm d\Phi/\mathrm dt` from the right, for any ``t``.
 
     At a repeated knot time (a jump) this is the value after the jump, the
     derivative of :func:`scan_phase` from the right.
@@ -137,7 +139,7 @@ def scan_detuning(knots: ScanKnots, t: Array) -> Array:
 
 
 def nonlinear(medium: Medium) -> Callable[[Array], Array]:
-    r"""The map $\tilde A\mapsto\hat N(\tilde A)$ (plus the drive) of a medium."""
+    r"""The map :math:`\tilde A\mapsto\hat N(\tilde A)` (plus the drive) of a medium."""
     drive = medium.drive
 
     def base(spectrum: Array) -> Array:
@@ -160,9 +162,9 @@ def nonlinear(medium: Medium) -> Callable[[Array], Array]:
 
 
 def _half_propagators(medium: Medium, h: Array, t: Array | None) -> tuple[Array, Array]:
-    r"""The propagators of the two halves of a step from $t$ to $t+h$.
+    r"""The propagators of the two halves of a step from :math:`t` to :math:`t+h`.
 
-    Equal without a scan (the autonomous $e^{\texttt{linear}\,h/2}$); with one,
+    Equal without a scan (the autonomous :math:`e^{\texttt{linear}\,h/2}`); with one,
     each half carries its own exact detuning phase.
     """
     half = jnp.exp(medium.linear * (h / 2))
@@ -178,7 +180,10 @@ def _half_propagators(medium: Medium, h: Array, t: Array | None) -> tuple[Array,
 
 
 def _flow(medium: Medium, h: Array, t: Array | None, start: float) -> Array:
-    r"""$U(h,s)$, the linear flow from $t+s$ to $t+h$ with $s=\texttt{start}\,h$."""
+    r""":math:`U(h,s)`, the linear flow from :math:`t+s` to :math:`t+h`.
+
+    Here :math:`s=\texttt{start}\,h`.
+    """
     length = (1.0 - start) * h
     # a scan without t has already been refused by the half-step propagators
     if medium.scan is None or t is None:
@@ -190,11 +195,13 @@ def _flow(medium: Medium, h: Array, t: Array | None, start: float) -> Array:
 def _drive_error(  # noqa: PLR0917 (the step's own quantities)
     medium: Medium, drive: Array, h: Array, t: Array | None, half: Array, half2: Array
 ) -> Array:
-    r"""$e_F=h(S_h-B_h)F$: Simpson minus Boole on $\int_0^hU(h,s)F\,\mathrm ds$.
+    r""":math:`e_F=h(S_h-B_h)F`: Simpson minus Boole.
+
+    The integral is :math:`\int_0^hU(h,s)F\,\mathrm{d}s`.
 
     The RK4IP stages give the drive the Simpson weights
-    $(U(h,0)+4U(h,h/2)+1)/6$ (with $U(h,0)$ the product of the two half-step
-    propagators), Boole's rule the weights $(7,32,12,32,7)/90$ on the quarter
+    :math:`(U(h,0)+4U(h,h/2)+1)/6` (with :math:`U(h,0)` the product of the two half-step
+    propagators), Boole's rule the weights :math:`(7,32,12,32,7)/90` on the quarter
     nodes.
     """
     full, mid = half2 * half, half2
@@ -214,17 +221,17 @@ def rk4ip_step_fsal(
     r"""One RK4IP step with its error estimate and the evaluation at the new point.
 
     Args:
-        spectrum: $\tilde A_n$.
+        spectrum: :math:`\tilde A_n`.
         h: Step length in m.
         medium: The right-hand side arrays.
-        n0: $\hat N(\tilde A_n)$ when it is known (the previous step's third
+        n0: :math:`\hat N(\tilde A_n)` when it is known (the previous step's third
             return value), which saves one evaluation; computed when ``None``.
         t: Absolute start of the step; needed only with a detuning scan.
 
     Returns:
-        $(\tilde A_{n+1},e,\hat N(\tilde A_{n+1}))$ with $e=\sum_i(b_i-\hat
-        b_i)k_i=(k_4-k_5)/10$ and $k_5=h\hat N(\tilde A_{n+1})$, plus the
-        drive quadrature error $e_F$ when the medium has a drive.
+        :math:`(\tilde A_{n+1},e,\hat N(\tilde A_{n+1}))` with :math:`e=\sum_i(b_i-\hat
+        b_i)k_i=(k_4-k_5)/10` and :math:`k_5=h\hat N(\tilde A_{n+1})`, plus the
+        drive quadrature error :math:`e_F` when the medium has a drive.
     """
     nl = nonlinear(medium)
     half, half2 = _half_propagators(medium, h, t)
@@ -253,8 +260,8 @@ def rk4ip_step(
 
     ``t`` is the absolute start of the step, needed only with a detuning scan.
 
-    Returns $\tilde A_{n+1}$, or $(\tilde A_{n+1},e)$ with
-    $e=(k_4-k_5)/10$ (plus $e_F$ with a drive) when ``with_error``.
+    Returns :math:`\tilde A_{n+1}`, or :math:`(\tilde A_{n+1},e)` with
+    :math:`e=(k_4-k_5)/10` (plus :math:`e_F` with a drive) when ``with_error``.
     """
     if with_error:
         new, e, _ = rk4ip_step_fsal(spectrum, h, medium, t=t)
@@ -293,10 +300,10 @@ def split_step(
 ) -> Array | tuple[Array, Array]:
     r"""One symmetric split step as two half steps, optionally with step doubling.
 
-    The returned solution is the fine one (two steps of $h/2$); the estimate is
-    $e=\tilde A_\mathrm{fine}-\tilde A_\mathrm{coarse}$ with the coarse solution
-    one step of $h$. The estimate scales as $h^3$. ``t`` is the absolute start
-    of the step, needed only with a detuning scan.
+    The returned solution is the fine one (two steps of :math:`h/2`); the estimate is
+    :math:`e=\tilde A_\mathrm{fine}-\tilde A_\mathrm{coarse}` with the coarse solution
+    one step of :math:`h`. The estimate scales as :math:`h^3`. ``t`` is the absolute
+    start of the step, needed only with a detuning scan.
     """
     t_mid = None if t is None else t + h / 2
     fine = _split_step(_split_step(spectrum, h / 2, medium, t), h / 2, medium, t_mid)

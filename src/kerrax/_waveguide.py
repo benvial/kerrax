@@ -26,7 +26,7 @@ _CARRIER_RTOL = 1e-9
 
 
 def alpha_from_db(db_per_meter: ArrayLike) -> Array:
-    r"""Power attenuation $\alpha=\frac{\ln10}{10}\,\alpha_\mathrm{dB}$ in 1/m."""
+    r"""Power attenuation :math:`\alpha=\frac{\ln10}{10}\,\alpha_\mathrm{dB}` in 1/m."""
     return jnp.asarray(db_per_meter, dtype=jnp.float64) * (math.log(10.0) / 10.0)
 
 
@@ -145,33 +145,34 @@ def _carrier_text(fc) -> str:
 class Waveguide:
     r"""The linear and nonlinear properties of a waveguide.
 
-    The propagation constant enters as $\hat D(\Omega)$ in
-    $\partial_zA=\hat D A+i\gamma|A|^2A+\dots$, in the frame moving at
-    $\beta_1=\mathrm{d}\beta/\mathrm{d}\omega|_{\omega_0}$.
+    The propagation constant enters as :math:`\hat D(\Omega)` in
+    :math:`\partial_zA=\hat D A+i\gamma|A|^2A+\dots`, in the frame moving at
+    :math:`\beta_1=\mathrm{d}\beta/\mathrm{d}\omega|_{\omega_0}`.
 
     Args:
-        dispersion: Either Taylor coefficients $(\beta_2,\beta_3,\dots)$ in
-            s$^k$/m about the grid's carrier (a real 1-D array; empty means no
-            dispersion), or a real :class:`~kerrax.Tabulated` $\beta(\omega)$
-            in 1/m. Complex values are a ``TypeError``: loss goes in ``alpha``.
-        gamma: Nonlinear coefficient $\gamma$ in 1/(W m), real or complex 0-d,
+        dispersion: Either Taylor coefficients :math:`(\beta_2,\beta_3,\dots)` in
+            :math:`\mathrm{s}^k`/m about the grid's carrier (a real 1-D array; empty
+            means no dispersion), or a real :class:`~kerrax.Tabulated`
+            :math:`\beta(\omega)` in 1/m. Complex values are a ``TypeError``: loss goes
+            in ``alpha``.
+        gamma: Nonlinear coefficient :math:`\gamma` in 1/(W m), real or complex 0-d,
             or a :class:`~kerrax.Tabulated` (complex values allowed here only;
-            read at $\omega_0$ only). $\mathrm{Im}\,\gamma<0$ would be
+            read at :math:`\omega_0` only). :math:`\mathrm{Im}\,\gamma<0` would be
             two-photon gain and is a ``ValueError``.
-        alpha: Power attenuation $\alpha$ in 1/m, a scalar or a
+        alpha: Power attenuation :math:`\alpha` in 1/m, a scalar or a
             :class:`~kerrax.Tabulated` (held constant outside its band).
             Negative values are gain.
         raman: A Raman response, or ``None``.
-        shock_time: Self-steepening time in s; ``None`` means $1/\omega_0$,
+        shock_time: Self-steepening time in s; ``None`` means :math:`1/\omega_0`,
             ``0.0`` switches it off.
         carrier_frequency: Static; the carrier in Hz the coefficients belong
-            to. If given, a grid with another carrier (beyond $10^{-9}$
+            to. If given, a grid with another carrier (beyond :math:`10^{-9}`
             relative) is refused. ``None`` means no check.
 
     Raises:
         TypeError: complex dispersion or ``alpha``, or a ``raman`` that is not
             a Raman response.
-        ValueError: $\mathrm{Im}\,\gamma<0$, a non-1-D Taylor array, a non-scalar
+        ValueError: :math:`\mathrm{Im}\,\gamma<0`, a non-1-D Taylor array, a non-scalar
             ``gamma``/``alpha``, or a bad ``carrier_frequency``.
     """
 
@@ -237,23 +238,24 @@ class Waveguide:
         ``beta_3``, ``port``, ``mode``) and ``kerr`` (``frequency``,
         ``gamma_nl``, ``port``, ``mode``) without importing gfem; install gfem
         yourself. Everything is converted to kerrax's conventions
-        ($\beta=\mathrm{Im}\,\gamma^\mathrm{gfem}$,
-        $\alpha=2\,\mathrm{Re}\,\gamma^\mathrm{gfem}$,
-        $\beta_k=\mathrm{Re}\,\beta_k^\mathrm{gfem}$, $\gamma_\mathrm{NL}$
+        (:math:`\beta=\mathrm{Im}\,\gamma^\mathrm{gfem}`,
+        :math:`\alpha=2\,\mathrm{Re}\,\gamma^\mathrm{gfem}`,
+        :math:`\beta_k=\mathrm{Re}\,\beta_k^\mathrm{gfem}`, :math:`\gamma_\mathrm{NL}`
         copied). Only the chosen route enters the waveguide, so a gradient never
-        touches gfem's $\beta_k$ on the table route (gfem refuses those).
+        touches gfem's :math:`\beta_k` on the table route (gfem refuses those).
 
         Args:
             mode: A gfem port-mode result.
             kerr: gfem's Kerr coefficients of the same mode, or ``None``.
             carrier_frequency: Hz; must be a row of the mode's frequencies
                 (e.g. ``c / 1.55e-6``). Set on the waveguide.
-            dispersion: ``"taylor"`` gives $(\beta_2,\beta_3)$ and the loss at
-                the carrier row; ``"table"`` gives $\beta(\omega)$ and
-                $\alpha(\omega)$ over gfem's band (a not-a-knot spline, continued
-                linearly in $\beta$ and held in $\alpha$ outside it). Required.
-            gamma: $\gamma_\mathrm{NL}$ in 1/(W m) when ``kerr`` is ``None``.
-                For a 2D line port, read $|A|^2$ as W/m.
+            dispersion: ``"taylor"`` gives :math:`(\beta_2,\beta_3)` and the loss at
+                the carrier row; ``"table"`` gives :math:`\beta(\omega)` and
+                :math:`\alpha(\omega)` over gfem's band (a not-a-knot spline, continued
+                linearly in :math:`\beta` and held in :math:`\alpha` outside it).
+                Required.
+            gamma: :math:`\gamma_\mathrm{NL}` in 1/(W m) when ``kerr`` is ``None``.
+                For a 2D line port, read :math:`|A|^2` as W/m.
             raman: A Raman response, or ``None``.
             shock_time: Self-steepening time in s, or ``None``.
 
@@ -291,14 +293,14 @@ class Waveguide:
 
         Args:
             frequency: Row frequencies in Hz (static), shape ``(n,)``.
-            propagation_constant: gfem's complex $\gamma=\alpha_f+i\beta$ in
+            propagation_constant: gfem's complex :math:`\gamma=\alpha_f+i\beta` in
                 1/m, shape ``(n,)`` (not the nonlinear coefficient).
-            gamma_nl: gfem's $\gamma_\mathrm{NL}$ per row in 1/(W m), or ``None``.
+            gamma_nl: gfem's :math:`\gamma_\mathrm{NL}` per row in 1/(W m), or ``None``.
             carrier_frequency: Hz; must be a row.
             dispersion: ``"taylor"`` or ``"table"`` (required).
-            beta_2: gfem's $\beta_2$ per row (needed by ``"taylor"``).
-            beta_3: gfem's $\beta_3$ per row, optional.
-            gamma: $\gamma_\mathrm{NL}$ when ``gamma_nl`` is ``None``.
+            beta_2: gfem's :math:`\beta_2` per row (needed by ``"taylor"``).
+            beta_3: gfem's :math:`\beta_3` per row, optional.
+            gamma: :math:`\gamma_\mathrm{NL}` when ``gamma_nl`` is ``None``.
             raman: A Raman response, or ``None``.
             shock_time: Self-steepening time in s, or ``None``.
 
@@ -365,9 +367,9 @@ class Waveguide:
     def _check_grid(self, grid: Grid) -> None:
         r"""Raise ``ValueError`` if ``grid`` does not suit this waveguide.
 
-        The carrier must agree to $10^{-9}$ relative when ``carrier_frequency``
-        is set, and $\omega_0$ must lie inside any dispersion or $\gamma$ table
-        (the propagation constant and its slope are read there).
+        The carrier must agree to :math:`10^{-9}` relative when ``carrier_frequency``
+        is set, and :math:`\omega_0` must lie inside any dispersion or :math:`\gamma`
+        table (the propagation constant and its slope are read there).
         """
         fc = self.carrier_frequency
         if fc is not None and abs(grid.carrier_frequency - fc) > _CARRIER_RTOL * fc:
@@ -391,20 +393,20 @@ class Waveguide:
                     )
 
     def _gamma_at_carrier(self, grid: Grid) -> Array:
-        r"""The nonlinear coefficient $\gamma(\omega_0)$ (0-d) on ``grid``."""
+        r"""The nonlinear coefficient :math:`\gamma(\omega_0)` (0-d) on ``grid``."""
         self._check_grid(grid)
         if isinstance(self.gamma, Tabulated):
             return self.gamma(grid.omega0)
         return self.gamma
 
     def linear_operator(self, grid: Grid) -> Array:
-        r"""The linear operator $\hat D(\Omega_k)$ in 1/m, shape ``(N,)``, complex128.
+        r"""The linear operator :math:`\hat D(\Omega_k)` in 1/m.
 
-        For Taylor coefficients, in Horner form,
-        $\hat D=i\,\Omega^2\big(\tfrac{\beta_2}{2!}
-        +\Omega(\tfrac{\beta_3}{3!}+\dots)\big)-\alpha(\omega_0+\Omega)/2$; for a table
-        $\hat D=i[\beta(\omega_0+\Omega)-\beta(\omega_0)-\beta_1\Omega]
-        -\alpha(\omega_0+\Omega)/2$ with $\beta_1=\beta'(\omega_0)$.
+        Shape ``(N,)``, complex128. For Taylor coefficients, in Horner form,
+        :math:`\hat D=i\,\Omega^2\big(\tfrac{\beta_2}{2!}
+        +\Omega(\tfrac{\beta_3}{3!}+\dots)\big)-\alpha(\omega_0+\Omega)/2`; for a table
+        :math:`\hat D=i[\beta(\omega_0+\Omega)-\beta(\omega_0)-\beta_1\Omega]
+        -\alpha(\omega_0+\Omega)/2` with :math:`\beta_1=\beta'(\omega_0)`.
         """
         self._check_grid(grid)
         om = jnp.asarray(grid.offset_omega)

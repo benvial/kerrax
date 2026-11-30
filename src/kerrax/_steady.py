@@ -1,16 +1,18 @@
 r"""Steady states of the LLE: bordered Newton-GMRES with an implicit derivative.
 
-In the internal spectrum $\tilde E=\mathrm{ifft}(E)$ the stationary equation in a
+In the internal spectrum :math:`\tilde E=\mathrm{ifft}(E)` the stationary equation in a
 frame drifting by an extra delay per round trip is
 
-$$F_\mu=\Big[-\tfrac\theta2-i\delta_0+L\hat D(\Omega_\mu)+i(t_R-T_w)\Omega_\mu
-+iw\mu\Big]\tilde E_\mu+L\hat N_\mu(\tilde E)+\sqrt{\theta P}\,\delta_{\mu0}=0 ,$$
+.. math::
 
-with $w$ the phase per mode and round trip. The unknowns are
-$(\mathrm{Re}\,\tilde E,\mathrm{Im}\,\tilde E,w/\alpha_\mathrm{tot})$, real, and the
-translation symmetry of a localised state is removed by the pinning row
-$\sum_\mu\mu\,\mathrm{Im}(\bar{\tilde E}^\mathrm{ref}_\mu\tilde E_\mu)=0$ against a
-fixed template.
+    F_\mu=\Big[-\tfrac\theta2-i\delta_0+L\hat D(\Omega_\mu)+i(t_R-T_w)\Omega_\mu
+    +iw\mu\Big]\tilde E_\mu+L\hat N_\mu(\tilde E)+\sqrt{\theta P}\,\delta_{\mu0}=0 ,
+
+with :math:`w` the phase per mode and round trip. The unknowns are
+:math:`(\mathrm{Re}\,\tilde E,\mathrm{Im}\,\tilde E,w/\alpha_\mathrm{tot})`, real, and
+the translation symmetry of a localised state is removed by the pinning row
+:math:`\sum_\mu\mu\,\mathrm{Im}(\bar{\tilde E}^\mathrm{ref}_\mu\tilde E_\mu)=0` against
+a fixed template.
 """
 
 import dataclasses
@@ -87,9 +89,9 @@ class SteadyStateOptions:
 
     Args:
         tolerance: Convergence threshold of the steady-state residual
-            $\|R\|_\infty/\max_\mu(|\ell_\mu\tilde E_\mu|+|L\hat N_\mu|
-            +\sqrt{\theta P}\delta_{\mu0})$, dimensionless; the default is
-            $64$ machine epsilons, about a hundred times the measured floor.
+            :math:`\|R\|_\infty/\max_\mu(|\ell_\mu\tilde E_\mu|+|L\hat N_\mu|
+            +\sqrt{\theta P}\delta_{\mu0})`, dimensionless; the default is
+            :math:`64` machine epsilons, about a hundred times the measured floor.
         max_iterations: Newton iterations allowed.
         throw: Raise :class:`~kerrax.SteadyStateError` on failure (``True``), or
             return ``success=False`` (``False``).
@@ -236,7 +238,7 @@ def _width(s: Array, mu: Array) -> Array:
 
 
 def _terms(ops: _Ops, s: Array, u: Array) -> tuple[Array, Array, Array]:
-    r"""The linear, nonlinear and pump terms of $F_\mu$ at drift $u$."""
+    r"""The linear, nonlinear and pump terms of :math:`F_\mu` at drift :math:`u`."""
     lin = ops.lin + 1j * (ops.a_tot * u) * ops.mu
     nl = ops.length * nonlinear_operator(
         s,
@@ -256,7 +258,7 @@ def _unpack(x: Array) -> tuple[Array, Array]:
 
 
 def _residual(ops: _Ops, tmpl: _Template, flat: Array, x: Array) -> Array:
-    r"""The real residual $(\mathrm{Re}\,F,\mathrm{Im}\,F,\text{pinning row})$."""
+    r"""The real residual :math:`(\mathrm{Re}\,F,\mathrm{Im}\,F,\text{pinning row})`."""
     s, u = _unpack(x)
     lin, nl, drive = _terms(ops, s, u)
     f = lin + nl + drive
@@ -276,11 +278,13 @@ def _relative_residual(ops: _Ops, tmpl: _Template, flat: Array, x: Array) -> Arr
 
 
 def _preconditioner(ops: _Ops, tmpl: _Template, x: Array):
-    r"""The Jacobian linearised about the mean field, inverted per pair $(\mu,-\mu)$.
+    r"""The Jacobian linearised about the mean field.
 
-    $d_\mu=\ell_\mu+iw\mu+2i\gamma L\langle|E|^2\rangle$ and
-    $c=i\gamma L\langle E^2\rangle$ give
-    $x_\mu=(\bar d_{-\mu}z_\mu-c\,\bar z_{-\mu})/(d_\mu\bar d_{-\mu}-|c|^2)$;
+    It is inverted per pair :math:`(\mu,-\mu)`.
+
+    :math:`d_\mu=\ell_\mu+iw\mu+2i\gamma L\langle|E|^2\rangle` and
+    :math:`c=i\gamma L\langle E^2\rangle` give
+    :math:`x_\mu=(\bar d_{-\mu}z_\mu-c\,\bar z_{-\mu})/(d_\mu\bar d_{-\mu}-|c|^2)`;
     the drift row is scaled to the identity. It is exact for a flat state and
     linear in the residual, so it transposes.
     """
@@ -304,7 +308,10 @@ def _preconditioner(ops: _Ops, tmpl: _Template, x: Array):
 
 
 def _solve_residual(matvec, rhs, dx):
-    r"""The relative residual $\|J\,dx-b\|/\|b\|$ of a linear solve (0 for $b=0$)."""
+    r"""The relative residual :math:`\|J\,dx-b\|/\|b\|` of a linear solve.
+
+    It is 0 for :math:`b=0`.
+    """
     norm = jnp.linalg.norm(rhs)
     r = jnp.linalg.norm(matvec(dx) - rhs)
     return jnp.where(norm > 0, r / jnp.where(norm > 0, norm, 1.0), 0.0)
@@ -316,7 +323,10 @@ def _converged_mask(res):
 
 
 def _linear_solver(ops, tmpl, flat, x, linear):
-    r"""The matvec of $J$ at ``x`` and ``solve(rhs, tol)`` for $J\delta=b$."""
+    r"""The matvec of :math:`J` at ``x`` and ``solve(rhs, tol)``.
+
+    The solve is for :math:`J\delta=b`.
+    """
 
     def matvec(d):
         return jax.jvp(lambda y: _residual(ops, tmpl, flat, y), (x,), (d,))[1]
@@ -407,7 +417,10 @@ def _newton(ops, tmpl, flat, x0, *, options, linear):
 
 @functools.partial(jax.custom_jvp, nondiff_argnums=(0, 1, 2))
 def _root(grid, options, linear, x0, s_ref, resonator, pump):  # noqa: PLR0917  custom_jvp nondiff args are positional
-    """The steady state $x^*(q)$ and ``[success, iterations, residual, code, flat]``."""
+    """The steady state :math:`x^*(q)` and the solver report.
+
+    The report is ``[success, iterations, residual, code, flat]``.
+    """
     ops = _operators(resonator, pump, grid)
     tmpl = _template(s_ref, ops.mu)
     x, k, _, status = _newton(ops, tmpl, tmpl.flat, x0, options=options, linear=linear)
@@ -495,15 +508,16 @@ class SteadyState(LineObservables):
     r"""A steady state of the LLE, with its line observables and drift.
 
     Args:
-        field: The intracavity field $E$ in $\sqrt{\mathrm W}$, shape ``(N,)``.
+        field: The intracavity field :math:`E` in :math:`\sqrt{\mathrm W}`, shape
+            ``(N,)``.
         grid: The grid of the solve.
         resonator: The resonator.
         pump: The pump.
         success: Whether the Newton iteration converged.
         residual: The final steady-state residual (dimensionless).
         iterations: Newton iterations used.
-        drift: $v$, the extra delay per round trip as a fraction of the
-            round-trip time $t_R$, $v=-wT_w/(2\pi t_R)$; positive is slower.
+        drift: :math:`v`, the extra delay per round trip as a fraction of the
+            round-trip time :math:`t_R`, :math:`v=-wT_w/(2\pi t_R)`; positive is slower.
             Zero for a flat state.
 
     A state that failed holds the last finite iterate: its ``drift`` and
@@ -523,11 +537,11 @@ class SteadyState(LineObservables):
 
     @property
     def repetition_rate(self) -> Array:
-        r"""The line spacing $f_\mathrm{rep}=(1-v)/T_w$ of the comb in Hz.
+        r"""The line spacing :math:`f_\mathrm{rep}=(1-v)/T_w` of the comb in Hz.
 
-        The delay $v\,t_R$ per round trip changes the spacing $1/t_R$ to
-        $1/(t_R(1+v))$, which is $(1-v)/t_R$ to first order in $v$; the window
-        $T_w$ stands for $t_R$.
+        The delay :math:`v\,t_R` per round trip changes the spacing :math:`1/t_R` to
+        :math:`1/(t_R(1+v))`, which is :math:`(1-v)/t_R` to first order in :math:`v`;
+        the window :math:`T_w` stands for :math:`t_R`.
         """
         return (1.0 - self.drift) / self.grid.time_window
 
@@ -580,25 +594,25 @@ def steady_state(
     Raman and shock all enter it), by Newton iteration with an Armijo line
     search and matrix-free GMRES. A localised state is held in place by pinning
     it against the guess; a state with no spectral width (a homogeneous state)
-    reports $v=0$ exactly. The pump-offset drift is not in the equation, as in
+    reports :math:`v=0` exactly. The pump-offset drift is not in the equation, as in
     :func:`evolve`.
 
     The result is differentiable by ``jvp``, ``grad``, ``jacfwd`` and ``jacrev``
     with respect to every leaf of ``resonator`` and ``pump``: the tangent is
-    $-J^{-1}\partial_qR\,\mathrm dq$, and the adjoint solves with the transposed
+    :math:`-J^{-1}\partial_qR\,\mathrm dq`, and the adjoint solves with the transposed
     Jacobian. The guess is not differentiated. A field's derivative depends on
     the pinning position; derivatives of translation-invariant observables
     (mode powers, comb power, transmission, drift) do not. The tangent of a
     failed solve is NaN. Continuation in a parameter is a loop passing each
     result as the next guess. Each GMRES solve of the derivative runs at most
     40 x 20 Krylov steps (restart length 40, 20 restarts) to a relative
-    residual of $10^{-14}$; a solve that ends above $10^{-10}$ gives a NaN
+    residual of :math:`10^{-14}`; a solve that ends above :math:`10^{-10}` gives a NaN
     derivative, as for a failed state, rather than a silently wrong one.
 
     Args:
-        guess: A field $E$ of shape ``(N,)`` in $\sqrt{\mathrm W}$ (it starts at
-            $v=0$), or a previous :class:`SteadyState`, which seeds the field,
-            the pinning template and the drift.
+        guess: A field :math:`E` of shape ``(N,)`` in :math:`\sqrt{\mathrm W}` (it
+            starts at :math:`v=0`), or a previous :class:`SteadyState`, which seeds the
+            field, the pinning template and the drift.
         resonator: The resonator.
         grid: Its grid; build it with ``resonator.grid(n_modes)``.
         pump: The pump, with a scalar detuning.
@@ -609,7 +623,7 @@ def steady_state(
 
     Raises:
         ValueError: a field of the wrong shape, a grid window that differs from
-            the round-trip time by $1/N$ or more, a table dispersion that does
+            the round-trip time by :math:`1/N` or more, a table dispersion that does
             not cover the grid, or a :class:`~kerrax.DetuningScan` pump.
         SteadyStateError: the iteration failed and ``options.throw`` is true.
             Under ``jit``, ``grad`` or ``vmap`` it is raised from a callback and
@@ -663,9 +677,11 @@ def _steady_state(guess, resonator, grid, *, pump, options, linear) -> SteadySta
 
 
 def _jacobian_spectrum(state: SteadyState) -> Array:
-    r"""Eigenvalues of the real $2N$ Jacobian of $F$, in units of $\alpha_\mathrm{tot}$.
+    r"""Eigenvalues of the real :math:`2N` Jacobian of :math:`F`.
 
-    Dense and $O(N^3)$: a test oracle (the flat-state closed form, stability),
+    They are in units of :math:`\alpha_\mathrm{tot}`.
+
+    Dense and :math:`O(N^3)`: a test oracle (the flat-state closed form, stability),
     not a public output. The pinning row and the drift column are excluded.
     """
     ops = _operators(state.resonator, state.pump, state.grid)
@@ -687,7 +703,10 @@ def _jacobian_spectrum(state: SteadyState) -> Array:
 
 
 def _beta2_at_carrier(resonator: Resonator, grid: Grid) -> Array:
-    r"""$\beta_2$ at the carrier in s$^2$/m (Taylor term or table curvature)."""
+    r""":math:`\beta_2` at the carrier in :math:`\mathrm{s}^2`/m.
+
+    It is the Taylor term or the table curvature.
+    """
     disp = resonator.waveguide.dispersion
     if isinstance(disp, Tabulated):
         return disp.derivative(grid.omega0, 2)
@@ -720,11 +739,11 @@ def soliton_ansatz(
     r"""The sech soliton on its homogeneous background, as an initial field.
 
     In normalised units (Herr et al. 2014) the field is
-    $\psi_\mathrm{bg}+\sqrt{2\zeta_0}\,\mathrm{sech}(\sqrt{\zeta_0/d_2}\,\phi)\,e^{i\phi_0}$
-    with $\psi_\mathrm{bg}$ the lower homogeneous state,
-    $\cos\phi_0=\sqrt{8\zeta_0}/(\pi f)$, $\phi_0\in[0,\pi/2]$, $d_2=D_2/\kappa$
-    and $\phi=2\pi(\tau-\tau_0)/t_R$. It maps to SI by
-    $E=\psi\sqrt{\alpha_\mathrm{tot}/(L\,\mathrm{Re}\,\gamma)}$. It is a guess
+    :math:`\psi_\mathrm{bg}+\sqrt{2\zeta_0}\,\mathrm{sech}(\sqrt{\zeta_0/d_2}\,\phi)\,e^{i\phi_0}`
+    with :math:`\psi_\mathrm{bg}` the lower homogeneous state,
+    :math:`\cos\phi_0=\sqrt{8\zeta_0}/(\pi f)`, :math:`\phi_0\in[0,\pi/2]`,
+    :math:`d_2=D_2/\kappa` and :math:`\phi=2\pi(\tau-\tau_0)/t_R`. It maps to SI by
+    :math:`E=\psi\sqrt{\alpha_\mathrm{tot}/(L\,\mathrm{Re}\,\gamma)}`. It is a guess
     for :func:`steady_state`, not a drift guess; a bound state of several
     solitons needs a time-stepped guess.
 
@@ -732,15 +751,15 @@ def soliton_ansatz(
         resonator: The resonator.
         grid: Its grid.
         pump: The pump, with a scalar detuning.
-        delay: Soliton centre $\tau_0$ in s on the grid's time axis.
+        delay: Soliton centre :math:`\tau_0` in s on the grid's time axis.
 
     Returns:
-        The field $E$ in $\sqrt{\mathrm W}$, complex128, shape ``(N,)``.
+        The field :math:`E` in :math:`\sqrt{\mathrm W}`, complex128, shape ``(N,)``.
 
     Raises:
-        ValueError: on concrete values, a normal dispersion ($\beta_2\ge0$),
-            $\zeta_0\le0$, or a pump below the soliton floor
-            ($\cos\phi_0>1$); or a :class:`~kerrax.DetuningScan` pump.
+        ValueError: on concrete values, a normal dispersion (:math:`\beta_2\ge0`),
+            :math:`\zeta_0\le0`, or a pump below the soliton floor
+            (:math:`\cos\phi_0>1`); or a :class:`~kerrax.DetuningScan` pump.
     """
     f, zeta0 = pump.normalised(resonator, grid)
     a_tot = _alpha_tot(resonator, grid)
