@@ -14,6 +14,7 @@ from importlib.metadata import PackageNotFoundError, version  # noqa: E402
 
 from kerrax import conventions  # noqa: E402
 from kerrax._coupled_mode import CoupledModeParameters  # noqa: E402
+from kerrax._evolve import EvolutionResult, evolve  # noqa: E402
 from kerrax._grid import Grid  # noqa: E402
 from kerrax._propagate import (  # noqa: E402
     PropagationResult,
@@ -62,6 +63,7 @@ __all__ = [
     "CoupledModeParameters",
     "DampedOscillator",
     "DetuningScan",
+    "EvolutionResult",
     "Grid",
     "HollenbeckCantrell",
     "LinAgrawal",
@@ -83,6 +85,7 @@ __all__ = [
     "alpha_from_db",
     "conventions",
     "dispersion_length",
+    "evolve",
     "gaussian_pulse",
     "homogeneous_state",
     "nonlinear_length",
