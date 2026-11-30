@@ -1,0 +1,467 @@
+{
+  "dudley": {
+    "rows": [
+      {
+        "name": "RK4IP at rtol 1e-7, power spectrum, relative L2",
+        "reference": "RK4IP at rtol 1e-8",
+        "measured": 0.00029437390500931294,
+        "tolerance": 0.001,
+        "test": "test_rk4ip_at_loose_tolerance_agrees_with_reference",
+        "unit": ""
+      },
+      {
+        "name": "RK4IP at rtol 1e-7, smoothed spectrum above -40 dB, largest difference",
+        "reference": "RK4IP at rtol 1e-8",
+        "measured": 0.00836305796119241,
+        "tolerance": 0.03,
+        "test": "test_rk4ip_at_loose_tolerance_agrees_with_reference",
+        "unit": "dB"
+      },
+      {
+        "name": "split step at rtol 1e-5, power spectrum at 5 cm, relative L2",
+        "reference": "RK4IP at rtol 1e-8",
+        "measured": 0.0007246314518811292,
+        "tolerance": 0.0025,
+        "test": "test_split_step_at_loose_tolerance_agrees_with_reference",
+        "unit": ""
+      },
+      {
+        "name": "photon number drift at rtol 1e-08, worst of 5, 10 and 15 cm",
+        "reference": "the input photon number",
+        "measured": 3.5486441052334783e-07,
+        "tolerance": 1.5e-06,
+        "test": "test_photon_number_is_conserved_at_every_snapshot",
+        "unit": ""
+      },
+      {
+        "name": "photon number drift at rtol 1e-07, worst of 5, 10 and 15 cm",
+        "reference": "the input photon number",
+        "measured": 4.685873978171884e-06,
+        "tolerance": 1.4999999999999999e-05,
+        "test": "test_photon_number_is_conserved_at_every_snapshot",
+        "unit": ""
+      },
+      {
+        "name": "-30 dB blue edge at 5 cm",
+        "reference": 523.0,
+        "measured": 523.0219468106521,
+        "tolerance": 2.0,
+        "test": "test_minus_30_db_edges_match_an_independent_implementation",
+        "unit": "nm",
+        "absolute": true
+      },
+      {
+        "name": "-30 dB red edge at 5 cm",
+        "reference": 1202.7,
+        "measured": 1202.667748657511,
+        "tolerance": 2.0,
+        "test": "test_minus_30_db_edges_match_an_independent_implementation",
+        "unit": "nm",
+        "absolute": true
+      },
+      {
+        "name": "-30 dB blue edge at 15 cm",
+        "reference": 496.7,
+        "measured": 496.67990798128045,
+        "tolerance": 2.0,
+        "test": "test_minus_30_db_edges_match_an_independent_implementation",
+        "unit": "nm",
+        "absolute": true
+      },
+      {
+        "name": "-30 dB red edge at 15 cm",
+        "reference": 1286.5,
+        "measured": 1286.481345764478,
+        "tolerance": 2.0,
+        "test": "test_minus_30_db_edges_match_an_independent_implementation",
+        "unit": "nm",
+        "absolute": true
+      },
+      {
+        "name": "dispersive wave peak in the phase-matched band",
+        "reference": "613 to 684 nm",
+        "measured": 643.0101101744897,
+        "tolerance": null,
+        "test": "test_dispersive_wave_sits_in_the_phase_matched_band",
+        "unit": "nm",
+        "band": [
+          613.0,
+          684.0
+        ]
+      },
+      {
+        "name": "highest bin at non-physical frequencies, relative to the peak",
+        "reference": "no content (round-off only)",
+        "measured": -311.2885821460508,
+        "tolerance": -200.0,
+        "test": "test_nothing_grows_at_non_physical_frequencies",
+        "unit": "dB",
+        "upper": true
+      },
+      {
+        "name": "Taylor remainder of a band energy through the fission, slopes",
+        "reference": 2.0,
+        "measured": [
+          2.0000403916821257,
+          2.0001685111702434
+        ],
+        "tolerance": null,
+        "test": "test_taylor_remainder_of_band_energy_has_slope_two",
+        "unit": "",
+        "band": [
+          1.9,
+          2.1
+        ]
+      }
+    ],
+    "steps": {
+      "reference": 10825,
+      "rtol_1e-7": 5786,
+      "split_step_1e-5": 2769
+    },
+    "rtols": [
+      1e-05,
+      1e-06,
+      1e-07
+    ],
+    "rel2": [
+      0.013704627143153382,
+      0.0036836400327851897,
+      0.00029437390500931294
+    ]
+  },
+  "raman_shift": {
+    "rows": [
+      {
+        "name": "Blow-Wood, 200 fs: rate of the spectral centroid",
+        "reference": -9883399429.968904,
+        "measured": -9905966140.910889,
+        "tolerance": 0.01,
+        "test": "test_centroid_shift_matches_gordon_integral[blow_wood_200fs]",
+        "unit": "rad/s per m",
+        "relative": 0.002283294437494421
+      },
+      {
+        "name": "Lin-Agrawal, 200 fs: rate of the spectral centroid",
+        "reference": -23021134111.04062,
+        "measured": -23269929604.803894,
+        "tolerance": 0.035,
+        "test": "test_centroid_shift_matches_gordon_integral[lin_agrawal_200fs]",
+        "unit": "rad/s per m",
+        "relative": 0.010807264862071175
+      },
+      {
+        "name": "Blow-Wood, 500 fs: rate of the spectral centroid",
+        "reference": -250060958.70970663,
+        "measured": -250152407.0920007,
+        "tolerance": 0.01,
+        "test": "test_centroid_shift_matches_gordon_integral[blow_wood_500fs]",
+        "unit": "rad/s per m",
+        "relative": 0.00036570435771321463
+      },
+      {
+        "name": "Blow-Wood, 500 fs: rate against the T_R form",
+        "reference": -249506622.55721155,
+        "measured": -250152407.0920007,
+        "tolerance": 0.01,
+        "test": "test_long_soliton_shift_reaches_the_raman_time_form",
+        "unit": "rad/s per m",
+        "relative": 0.0025882460680619612
+      }
+    ],
+    "t0_fs": [
+      100.0,
+      150.0,
+      200.0,
+      300.0,
+      499.99999999999994,
+      800.0
+    ],
+    "error": [
+      0.008893247949138372,
+      0.004044295416892663,
+      0.002283294437494421,
+      0.0010161939609023563,
+      0.00036570435771321463,
+      0.00014256318650196498
+    ],
+    "fit_slope": -9905966140.910889,
+    "gordon_slope": -9883399429.968904
+  },
+  "solver_laws": {
+    "rows": [
+      {
+        "name": "rk4ip: exponent of the error in rtol",
+        "reference": 1.0,
+        "measured": 0.9940499648570497,
+        "tolerance": null,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": "",
+        "band": [
+          0.9,
+          1.1
+        ]
+      },
+      {
+        "name": "rk4ip: exponent of the step count in rtol",
+        "reference": -0.25,
+        "measured": -0.2461326987536428,
+        "tolerance": null,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": "",
+        "band": [
+          -0.3,
+          -0.2
+        ]
+      },
+      {
+        "name": "rk4ip: largest error over its bound (70 rtol), five decades",
+        "reference": "exact second-order soliton",
+        "measured": 22.638638806589213,
+        "tolerance": 70.0,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": ""
+      },
+      {
+        "name": "split_step: exponent of the error in rtol",
+        "reference": 0.6666666666666666,
+        "measured": 0.6727713877539192,
+        "tolerance": null,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": "",
+        "band": [
+          0.6,
+          0.73
+        ]
+      },
+      {
+        "name": "split_step: exponent of the step count in rtol",
+        "reference": -0.3333333333333333,
+        "measured": -0.33194040924921475,
+        "tolerance": null,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": "",
+        "band": [
+          -0.383,
+          -0.283
+        ]
+      },
+      {
+        "name": "split_step: largest error over its bound (2.4 rtol^(2/3)), five decades",
+        "reference": "exact second-order soliton",
+        "measured": 0.8137327832771183,
+        "tolerance": 2.4,
+        "test": "test_error_and_step_count_follow_their_power_laws",
+        "unit": ""
+      },
+      {
+        "name": "rk4ip: order of every successive pair of a fixed-step ladder",
+        "reference": 4.0,
+        "measured": [
+          3.791467154341848,
+          3.9808627151821523
+        ],
+        "tolerance": null,
+        "test": "test_order_ladder_every_successive_pair",
+        "unit": "",
+        "band": [
+          3.6,
+          4.2
+        ]
+      },
+      {
+        "name": "split_step: order of every successive pair of a fixed-step ladder",
+        "reference": 2.0,
+        "measured": [
+          2.0000136907207344,
+          2.006954310773052
+        ],
+        "tolerance": null,
+        "test": "test_order_ladder_every_successive_pair",
+        "unit": "",
+        "band": [
+          1.95,
+          2.05
+        ]
+      }
+    ]
+  },
+  "lle": {
+    "rows": [
+      {
+        "name": "one-soliton keys of four after a 20-lifetime hold at zeta_0 = 10",
+        "reference": "a majority of the four keys",
+        "measured": 4,
+        "tolerance": 3,
+        "test": "test_lv01_scan_from_noise_matches_newton",
+        "unit": "keys",
+        "at_least": true
+      },
+      {
+        "name": "comb power of the scanned soliton against Newton, relative L2, worst key",
+        "reference": "Newton soliton at the final detuning",
+        "measured": 1.2220449300617693e-06,
+        "tolerance": 3.66e-06,
+        "test": "test_lv01_scan_from_noise_matches_newton",
+        "unit": ""
+      },
+      {
+        "name": "transmission of the scanned soliton against Newton, worst key",
+        "reference": "Newton soliton at the final detuning",
+        "measured": 4.359233213291347e-07,
+        "tolerance": 1.32e-06,
+        "test": "test_lv01_scan_from_noise_matches_newton",
+        "unit": ""
+      },
+      {
+        "name": "keys of four whose soliton dies within the lag after pi^2 f^2 / 8",
+        "reference": "existence limit pi^2 f^2 / 8 = 14.8044",
+        "measured": 4,
+        "tolerance": 3,
+        "test": "test_lv02_soliton_dies_at_the_existence_limit",
+        "unit": "keys",
+        "at_least": true
+      },
+      {
+        "name": "lag of the soliton's end after the limit, worst of the good keys",
+        "reference": 14.804406601634037,
+        "measured": 0.24559339836596372,
+        "tolerance": 0.75,
+        "test": "test_lv02_soliton_dies_at_the_existence_limit",
+        "unit": "zeta_0"
+      },
+      {
+        "name": "last converged zeta_0 of the continuation at f^2 = 6",
+        "reference": 7.4022033008170185,
+        "measured": 7.4,
+        "tolerance": 0.0132,
+        "test": "test_lv03_continuation_fold_at_the_existence_limit",
+        "unit": "zeta_0",
+        "absolute": true
+      },
+      {
+        "name": "last converged zeta_0 of the continuation at f^2 = 12",
+        "reference": 14.804406601634037,
+        "measured": 14.8,
+        "tolerance": 0.0132,
+        "test": "test_lv03_continuation_fold_at_the_existence_limit",
+        "unit": "zeta_0",
+        "absolute": true
+      },
+      {
+        "name": "mean power of the soliton at f^2 = 12, zeta_0 = 10",
+        "reference": 1.8261154902683558,
+        "measured": 1.801764630347922,
+        "tolerance": 0.0399,
+        "test": "test_lv04_mean_power_of_the_soliton",
+        "unit": "",
+        "relative": -0.01333478635398655
+      },
+      {
+        "name": "Raman shift over Yi's formula at zeta_0 = 8",
+        "reference": 1.0,
+        "measured": 0.891587575979192,
+        "tolerance": null,
+        "test": "test_lv05_raman_self_frequency_shift",
+        "unit": "",
+        "relative": -0.10841242402080797,
+        "tested": false
+      },
+      {
+        "name": "Raman shift over Yi's formula at zeta_0 = 12",
+        "reference": 1.0,
+        "measured": 0.9481506292633299,
+        "tolerance": null,
+        "test": "test_lv05_raman_self_frequency_shift",
+        "unit": "",
+        "relative": -0.051849370736670064,
+        "tested": false
+      },
+      {
+        "name": "Raman shift over Yi's formula at zeta_0 = 16",
+        "reference": 1.0,
+        "measured": 0.981333923968603,
+        "tolerance": 0.056999999999999995,
+        "test": "test_lv05_raman_self_frequency_shift",
+        "unit": "",
+        "relative": -0.018666076031397028,
+        "tested": true
+      },
+      {
+        "name": "Raman shift over Yi's formula at zeta_0 = 20",
+        "reference": 1.0,
+        "measured": 1.0030259867885662,
+        "tolerance": 0.056999999999999995,
+        "test": "test_lv05_raman_self_frequency_shift",
+        "unit": "",
+        "relative": 0.0030259867885662484,
+        "tested": true
+      },
+      {
+        "name": "dispersive wave peak at zeta_0 = 6, phase-matching root",
+        "reference": 82.29888000000005,
+        "measured": 82.0,
+        "tolerance": 1.1099999999999999,
+        "test": "test_lv06_dispersive_wave_phase_matching",
+        "unit": "modes",
+        "absolute": true,
+        "bare_distance": 2.0
+      },
+      {
+        "name": "dispersive wave peak at zeta_0 = 10, phase-matching root",
+        "reference": 83.63008000000002,
+        "measured": 84.0,
+        "tolerance": 1.1099999999999999,
+        "test": "test_lv06_dispersive_wave_phase_matching",
+        "unit": "modes",
+        "absolute": true,
+        "bare_distance": 4.0
+      },
+      {
+        "name": "Ikeda minus mean-field comb power over alpha_tot, worst of three",
+        "reference": "mean-field Newton soliton",
+        "measured": 0.5059496452376216,
+        "tolerance": 1.518,
+        "test": "test_lv07_ikeda_map_converges_to_the_mean_field",
+        "unit": ""
+      },
+      {
+        "name": "log-log slope of the Ikeda difference against alpha_tot",
+        "reference": 1.0,
+        "measured": 1.0597501834701473,
+        "tolerance": null,
+        "test": "test_lv07_ikeda_map_converges_to_the_mean_field",
+        "unit": "",
+        "band": [
+          0.8200000000000001,
+          1.18
+        ]
+      }
+    ],
+    "ikeda_alpha": [
+      0.006685861045899242,
+      0.013371722091798485,
+      0.02674344418359697
+    ],
+    "ikeda_difference": [
+      -0.0031138052537814653,
+      -0.0064169066294590404,
+      -0.013530836097123022
+    ],
+    "limit": 14.804406601634037,
+    "waves": [
+      {
+        "zeta0": 6.0,
+        "peak": 82.0,
+        "root": 82.29888000000005,
+        "bare_root": 80.0
+      },
+      {
+        "zeta0": 10.0,
+        "peak": 84.0,
+        "root": 83.63008000000002,
+        "bare_root": 80.0
+      }
+    ]
+  }
+}
