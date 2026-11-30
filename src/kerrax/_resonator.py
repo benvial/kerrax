@@ -413,7 +413,10 @@ def _check_resonator_grid(
     resonator.waveguide._check_grid(grid)  # noqa: SLF001
     if not _is_concrete(resonator):
         return
-    tr = float(_round_trip_time(resonator, grid.omega0))
+    # a resonator closed over inside a jit trace has concrete leaves, but the
+    # arithmetic on them would trace: evaluate it now
+    with jax.ensure_compile_time_eval():
+        tr = float(_round_trip_time(resonator, grid.omega0))
     mismatch = abs(grid.time_window / tr - 1.0)
     if mismatch * n >= 1.0:
         raise ValueError(

@@ -42,9 +42,15 @@ from kerrax._solitons import (  # noqa: E402
     soliton_peak_power,
     soliton_period,
 )
+from kerrax._steady import (  # noqa: E402
+    SteadyState,
+    SteadyStateOptions,
+    soliton_ansatz,
+    steady_state,
+)
 from kerrax._tabulated import Tabulated  # noqa: E402
 from kerrax._waveguide import Waveguide, alpha_from_db  # noqa: E402
-from kerrax.errors import PropagationError, RamanWindowWarning  # noqa: E402
+from kerrax.errors import PropagationError, RamanWindowWarning, SteadyStateError  # noqa: E402
 
 try:
     __version__ = version("kerrax")
@@ -65,6 +71,9 @@ __all__ = [
     "Resonator",
     "SampledRaman",
     "SolverOptions",
+    "SteadyState",
+    "SteadyStateError",
+    "SteadyStateOptions",
     "StepSchedule",
     "Tabulated",
     "Waveguide",
@@ -77,8 +86,10 @@ __all__ = [
     "nonlinear_length",
     "propagate",
     "sech_pulse",
+    "soliton_ansatz",
     "soliton_order",
     "soliton_peak_power",
     "soliton_period",
+    "steady_state",
     "vacuum_noise",
 ]
