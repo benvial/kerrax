@@ -11,3 +11,5 @@ coverage.xml
 .ruff_cache/
 docs/_build/
 docs/api/kerrax/
+# IPython history of the notebook runs
+docs/_ipython/profile_default/history.sqlite*

@@ -1,3 +1,3 @@
-{# The kerrax package page lists no Submodules toctree: api/index.md orders the modules (in workflow order). #}
+{# The kerrax package page lists no Submodules toctree: the submodule pages are listed in docs/api/index.md. #}
 {% extends "python/module.rst" %}
 {% block submodules %}{% endblock %}
