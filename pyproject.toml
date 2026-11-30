@@ -24,6 +24,7 @@ Issues = "https://github.com/benvial/kerrax/issues"
 
 [dependency-groups]
 dev = [{ include-group = "lint" }, { include-group = "test" }]
+docs = ["matplotlib>=3.9", "pillow>=10"]
 lint = ["ruff>=0.14", "ty==0.0.85"]
 test = ["pytest>=8.3", "pytest-xdist>=3.6"]
 
@@ -90,6 +91,10 @@ select = ["ALL"]
 "examples/**/*.py" = [
   "INP001",  # implicit-namespace-package
   "T201",  # print: the examples report their results on stdout
+]
+"tools/**/*.py" = [
+  "INP001",  # implicit-namespace-package
+  "T201",  # print: the tools report their progress on stdout
 ]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]

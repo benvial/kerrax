@@ -26,3 +26,8 @@ test *args:
 # Run the verification tier (about ten minutes), or the pytest arguments given.
 verify *args:
     uv run pytest -m verification {{ args }}
+
+# Regenerate the front-page images and numbers of the docs (committed output).
+front-page-data:
+    JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
+
