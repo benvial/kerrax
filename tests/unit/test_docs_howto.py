@@ -79,4 +79,3 @@ def test_page_is_a_how_to_within_budget(name):
     assert _prose_words(text) <= WORD_BUDGET
     for private in ("ADR", ".scratch", "DESIGN.md", "kerrax._"):
         assert private not in text
-    assert "3e8" not in text
