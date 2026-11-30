@@ -137,24 +137,28 @@ def test_table_round_trip():
     assert isinstance(again.waveguide.dispersion, kx.Tabulated)
     assert again.group_index is None
     q = again.coupled_mode_parameters(again.grid(N))
-    # The table's t_R is the spline slope. Its rounding (the data reach
-    # mu_max D_1 t_R/L, so the slope carries about c eps mu_max) shifts t_R by
-    # c eps mu_max with measured c = 4.1, i.e. 1.2e-13 (3 x -> 3.6e-13), and every
-    # per-second rate inherits that factor. D_int loses the linear term
-    # delta D_1 mu: measured 43 rad/s at mu_max, 3.8e-11 of max |D_int|, tolerance
-    # 3 x = 1.2e-10 of max |D_int|.
+    # The table's t_R is the spline slope at omega_0. The linear part of beta is
+    # laid on the rounded nodes, which a cubic spline reproduces, so t_R and every
+    # per-second rate come back to rounding: measured 1 eps (2 for g_0 ~ 1/t_R^2),
+    # tolerance 4 eps.
     assert float(q.round_trip_time) == pytest.approx(
-        float(p.round_trip_time), rel=3.6e-13
+        float(p.round_trip_time), rel=4 * EPS
     )
-    assert rel(q.integrated_dispersion, p.integrated_dispersion) <= 1.2e-10
     for name in ("d1", "g0", "linewidth", "intrinsic_linewidth", "external_linewidth"):
         assert float(getattr(q, name)) == pytest.approx(
-            float(getattr(p, name)), rel=3.6e-13
+            float(getattr(p, name)), rel=4 * EPS
         ), name
-    # D_2 is the spline's second derivative of beta: on a uniform grid it errs by
-    # h^2 times the fourth derivative over 12, i.e. D_4/12 in mu units (h = 1);
-    # measured 99 rad/s against D_4/12 = 100 rad/s.
-    assert abs(float(q.d2) - float(p.d2)) <= 3 * abs(DK[2]) / 12
+    # D_int is read at the nodes, where the spline is the data: the law is the
+    # rounding of the table values, which reach mu_max D_1 t_R/L, against the
+    # nonlinear part t_R D_int, i.e. eps mu_max D_1/max|D_int| = 7.2e-14 here.
+    # Measured 1.5e-13 of max |D_int|, tolerance 3 x = 4.6e-13.
+    assert rel(q.integrated_dispersion, p.integrated_dispersion) <= 4.6e-13
+    # D_2 is the spline's second derivative of beta. On uniform knots, away from
+    # the ends, a cubic spline's second derivative of a quartic is
+    # f''(x) - h^2 f''''/12, i.e. D_2 - D_4/12 in mode units (h = 1). The rest is
+    # the rounding of a second difference of the linear part, eps D_1 = 3.2e-4
+    # rad/s: measured 9.2e-4 rad/s, tolerance 3 x = 2.8e-3 rad/s.
+    assert abs(float(q.d2) - (float(p.d2) - DK[2] / 12)) <= 2.8e-3
 
 
 def test_integrated_dispersion_input_with_traced_values():
@@ -372,12 +376,15 @@ def test_bent_ring_table_to_numbers_to_table():
             + (t_r - grid.time_window) * om
         )
 
-    # Law: the rounding of L beta (about 10 rad here) against the 0.015 rad phase.
-    # Measured 2.3e-13 on 8 modes (6.9e-14 on 16), tolerance 3 x measured.
-    assert rel(phase(again), phase(ring)) <= 7e-13
+    # Law: the rounding of the rebuilt table's L beta, up to 2 pi mu_max = 25 rad,
+    # against the 0.015 rad phase, i.e. 3.7e-13. Measured 2.6e-13, tolerance
+    # 3 x = 7.8e-13. Only 8 modes: gfem's rows reach mu = -7.35, so the resonator
+    # refuses 16.
+    assert rel(phase(again), phase(ring)) <= 7.8e-13
     q = again.coupled_mode_parameters(again.grid(8))
-    # t_R is the slope of the re-noded spline: measured 7.0e-9 on 8 modes
-    # (1.3e-9 on 16), tolerance 3 x measured.
+    # t_R is the slope at omega_0 of a spline on 8 nodes, against that of gfem's 15
+    # rows: they agree at the nodes, not in slope, and the not-a-knot ends sit 4
+    # nodes from omega_0. Measured 7.0e-9, tolerance 3 x measured.
     assert float(q.round_trip_time) == pytest.approx(
         float(p.round_trip_time), rel=2.1e-8
     )

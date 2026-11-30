@@ -123,7 +123,11 @@ def coupled_mode_parameters(resonator: Resonator, grid: Grid) -> CoupledModePara
     omega = d1 * jnp.asarray(_mode_numbers(grid.n_points))
     if isinstance(wg.dispersion, Tabulated):
         tab = wg.dispersion
-        phase = tab(omega0 + omega) - tab(omega0) - tab.derivative(omega0) * omega
+        # The frame term uses the offset of the rounded abscissa, not mu D_1: their
+        # difference (up to half an ulp of omega_0) times beta_1 would otherwise
+        # leave a linear term in D_int.
+        w = omega0 + omega
+        phase = tab(w) - tab(omega0) - tab.derivative(omega0) * (w - omega0)
         beta2 = tab.derivative(omega0, 2)
     else:
         n_k = wg.dispersion.shape[0]
@@ -213,7 +217,13 @@ def _table_dispersion(dint_in, d1_value, omega0, tr, length) -> Tabulated:
             f"spline, got {dint.shape[0]}."
         )
     mu = _mode_numbers(dint.shape[0])
-    return Tabulated(omega0 + d1_value * mu, (tr / length) * (d1_value * mu - dint))
+    nodes = omega0 + d1_value * mu
+    # The linear part of beta is taken on the rounded nodes (nodes - omega_0 is
+    # exact), so the spline reproduces it exactly and its slope at omega_0, which
+    # is t_R, is 1/D_1 to rounding. On mu D_1 instead, the node rounding (half an
+    # ulp of omega_0 against the spacing D_1) would tilt the slope by about
+    # ulp(omega_0)/D_1.
+    return Tabulated(nodes, (tr / length) * ((nodes - omega0) - dint))
 
 
 def from_coupled_mode(

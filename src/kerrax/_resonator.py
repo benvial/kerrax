@@ -249,8 +249,8 @@ class Resonator:
         r"""The coupled-mode numbers at the carrier of ``grid``.
 
         The inverse of :meth:`from_coupled_mode`: the round trip through
-        ``integrated_dispersion`` is exact to rounding (about $10^{-12}$ for a
-        table, whose $t_R$ is the spline slope).
+        ``integrated_dispersion`` is exact to rounding (about $10^{-13}$ of
+        $\max|D_\mathrm{int}|$ for a table, whose $t_R$ is the spline slope).
 
         Args:
             grid: The resonator's grid (``resonator.grid(n_modes)``).
