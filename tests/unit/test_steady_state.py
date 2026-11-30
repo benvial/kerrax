@@ -253,7 +253,7 @@ def sensitivity(soliton):
         ]
     )
     obs = make_observables(grid, s)
-    return obs, theta, jax.jit(jax.jacfwd(obs))(theta), jax.jit(jax.jacrev(obs))(theta)
+    return obs, theta, jax.jit(jax.jacfwd(obs))(theta)
 
 
 def taylor_slope(obs, theta, jac, direction, observable, *, control=1.0):
@@ -276,7 +276,7 @@ def directions(theta):
 
 @pytest.mark.parametrize("observable", [0, 1], ids=["comb_power", "drift"])
 def test_l10_ift_gradients_pass_the_taylor_test(sensitivity, observable):
-    obs, theta, jac, _ = sensitivity
+    obs, theta, jac = sensitivity
     for i, d in enumerate(directions(theta)):
         slope = taylor_slope(obs, theta, jac, jnp.asarray(d), observable)
         # T: second order, band [1.9, 2.1] (measured 1.993-2.006 by the plan)
@@ -284,7 +284,7 @@ def test_l10_ift_gradients_pass_the_taylor_test(sensitivity, observable):
 
 
 def test_l10_a_wrong_gradient_fails_the_band(sensitivity):
-    obs, theta, jac, _ = sensitivity
+    obs, theta, jac = sensitivity
     d = jnp.asarray(directions(theta)[-1])
     slope = taylor_slope(obs, theta, jac, d, 0, control=1 + 1e-3)
     # the remainder of a gradient off by 1e-3 is linear in eps for eps below
@@ -293,7 +293,7 @@ def test_l10_a_wrong_gradient_fails_the_band(sensitivity):
 
 
 def test_l11_ift_matches_central_differences(sensitivity):
-    obs, theta, jac, _ = sensitivity
+    obs, theta, jac = sensitivity
     # FD error = c h^2 + kappa eps / h. Measured c = 12.6 (detuning) and 4e-3
     # (beta_3 on the drift), kappa eps = 4e-16 and 4e-15; at the chosen steps the
     # measured errors are 3.8e-10 and 4e-11; the bound is the plan's 3 x 1.3e-9.
@@ -306,7 +306,9 @@ def test_l11_ift_matches_central_differences(sensitivity):
 
 
 def test_forward_and_reverse_mode_agree(sensitivity):
-    _, _, jac, jac_rev = sensitivity
+    obs, theta, jac = sensitivity
+    # compiled here only: the reverse-mode compile is as long as the forward one
+    jac_rev = jax.jit(jax.jacrev(obs))(theta)
     # R: both are GMRES solves to 1e-14 of the same system; measured 2.3e-13
     # elementwise relative, bound 3 x
     rel = np.abs(np.asarray(jac - jac_rev)) / np.abs(np.asarray(jac))
@@ -315,7 +317,7 @@ def test_forward_and_reverse_mode_agree(sensitivity):
 
 def test_l09_gmres_gradient_matches_the_dense_oracle(soliton, sensitivity):
     _, grid, _, _, s = soliton
-    _, theta, jac, _ = sensitivity
+    _, theta, jac = sensitivity
     dense = jax.jit(jax.jacfwd(make_observables(grid, s, "dense")))(theta)
     rel = np.abs(np.asarray(dense - jac)) / np.abs(np.asarray(dense))
     # R: plan value 3 x 3e-13 (GMRES against LU)
@@ -323,6 +325,11 @@ def test_l09_gmres_gradient_matches_the_dense_oracle(soliton, sensitivity):
 
 
 # --- L12: the flat-state rule ---
+
+
+# Compiled once per grid: run eagerly, the cubic's roots cost seconds of
+# per-operation dispatch.
+homogeneous = jax.jit(kx.homogeneous_state, static_argnums=1)
 
 
 def flat_case():
@@ -334,7 +341,7 @@ def flat_case():
 
 def test_l12_a_noisy_guess_landing_on_a_flat_state_reports_no_drift():
     r, grid, pump = flat_case()
-    flat = kx.homogeneous_state(r, grid, pump)
+    flat = homogeneous(r, grid, pump)
     noise = (
         jax.random.normal(jax.random.PRNGKey(0), (64,)) * 1e-3 * jnp.abs(flat[0]) / 64
     )
@@ -353,14 +360,15 @@ def test_l12_a_noisy_guess_landing_on_a_flat_state_reports_no_drift():
 
     def rho_cubic(delta):
         p = pump.replace(detuning=delta)
-        return jnp.abs(kx.homogeneous_state(r, grid, p)[0]) ** 2
+        return jnp.abs(homogeneous(r, grid, p)[0]) ** 2
 
     d = pump.detuning
     g_newton = jax.jvp(rho_newton, (d,), (jnp.ones(()),))[1]
     g_cubic = jax.jvp(rho_cubic, (d,), (jnp.ones(()),))[1]
     assert np.isfinite(float(g_newton))
-    # R: plan value 3 x 4.4e-16
-    assert abs(float(g_newton / g_cubic) - 1) <= 3 * 4.4e-16 * 100
+    # R: two implicit derivatives of one root, each a few operations rounded;
+    # measured 3.7e-15, x3
+    assert abs(float(g_newton / g_cubic) - 1) <= 3 * 3.7e-15
 
 
 # --- L13, L14: bin labelling and the repetition rate ---
@@ -405,13 +413,15 @@ def test_the_window_boundary_is_one_over_n():
 
 def test_l04_flat_state_spectrum_is_the_modulation_instability_gain():
     r, grid, pump = flat_case()
-    s = kx.steady_state(kx.homogeneous_state(r, grid, pump), r, grid, pump=pump)
+    s = kx.steady_state(homogeneous(r, grid, pump), r, grid, pump=pump)
     f2, zeta0, d2 = 3.0, 1.0, 0.02
     rho = float(s.intracavity_power) * LENGTH / A_TOT  # Re gamma L / alpha_tot |E|^2
     mu = np.arange(-32, 32)
     arg = rho**2 - (zeta0 + d2 * mu**2 - 2 * rho) ** 2
     root = np.sqrt(arg.astype(complex))
     expected = np.concatenate([-1 + root, -1 - root])
+    # eager: compiled, the Jacobian rounds differently, and the near-degenerate
+    # pairs at the edge of the MI band move by 1.4e-11
     got = np.asarray(st._jacobian_spectrum(s))
     # each mu gives a pair; every eigenvalue of the real 2N Jacobian is found
     # among the closed-form values and vice versa (each pair (mu, -mu) is a
@@ -426,9 +436,6 @@ def test_l04_flat_state_spectrum_is_the_modulation_instability_gain():
 
 
 # --- L19: vmap, jit and one eager iteration ---
-
-# condition number of the bordered Jacobian of the small Kerr ring at its ansatz
-SMALL_KAPPA = 276.0
 
 
 def test_l19_vmap_over_detuning_matches_a_loop_and_flags_per_element():
@@ -468,15 +475,16 @@ def test_l19_one_eager_iteration_matches_jit(small):
         eager = kx.steady_state(guess, r, grid, pump=pump, options=one)
     assert not bool(jitted.success)
     step = float(jnp.max(jnp.abs(jitted.field - guess)))
-    # R: eager and compiled XLA round differently, and one inexact GMRES solve
-    # amplifies that by the condition number kappa of the bordered Jacobian at
-    # the guess (SMALL_KAPPA). Measured difference 3.4e-13 for a step of 1.57,
-    # i.e. 3.5 kappa eps step; bound 3 x 3.5 kappa eps step. The plan's 4e-15
-    # holds for converged solves, not for one inexact iteration.
-    assert (
-        float(jnp.max(jnp.abs(eager.field - jitted.field)))
-        <= 3 * 3.5 * SMALL_KAPPA * EPS * step
-    )
+    # R: eager and compiled XLA round the residual's terms differently, eps of
+    # their size, and the Newton step carries that as eps times the step times
+    # an amplification (the componentwise conditioning of the step on those
+    # terms). Measured 964 here (3.4e-13 for a step of 1.57), and 742-2170 on
+    # Kerr and Raman + beta_3 + TPA rings at N = 16-64, inside the x3 margin of
+    # one constant; the 2-norm condition number of the Jacobian (64-1092 on the same
+    # rings, growing with the highest mode's dispersion) does not set it. The
+    # bound is 3 x 1e3 eps step.
+    diff = float(jnp.max(jnp.abs(eager.field - jitted.field)))
+    assert diff <= 3 * 1e3 * EPS * step, (diff, step)
 
 
 # --- continuation and pytrees ---
