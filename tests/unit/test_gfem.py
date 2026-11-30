@@ -20,13 +20,16 @@ F0 = C / 1.55e-6
 
 PUBLIC_NAMES = [
     "DampedOscillator",
+    "DetuningScan",
     "Grid",
     "HollenbeckCantrell",
     "LinAgrawal",
     "PropagationError",
     "PropagationResult",
+    "Pump",
     "RamanResponse",
     "RamanWindowWarning",
+    "Resonator",
     "SampledRaman",
     "SolverOptions",
     "StepSchedule",
@@ -37,12 +40,14 @@ PUBLIC_NAMES = [
     "conventions",
     "dispersion_length",
     "gaussian_pulse",
+    "homogeneous_state",
     "nonlinear_length",
     "propagate",
     "sech_pulse",
     "soliton_order",
     "soliton_peak_power",
     "soliton_period",
+    "vacuum_noise",
 ]
 
 

@@ -28,6 +28,13 @@ from kerrax._raman import (  # noqa: E402
     RamanResponse,
     SampledRaman,
 )
+from kerrax._resonator import (  # noqa: E402
+    DetuningScan,
+    Pump,
+    Resonator,
+    homogeneous_state,
+    vacuum_noise,
+)
 from kerrax._solitons import (  # noqa: E402
     dispersion_length,
     nonlinear_length,
@@ -46,13 +53,16 @@ except PackageNotFoundError:  # pragma: no cover - source tree without install
 
 __all__ = [
     "DampedOscillator",
+    "DetuningScan",
     "Grid",
     "HollenbeckCantrell",
     "LinAgrawal",
     "PropagationError",
     "PropagationResult",
+    "Pump",
     "RamanResponse",
     "RamanWindowWarning",
+    "Resonator",
     "SampledRaman",
     "SolverOptions",
     "StepSchedule",
@@ -63,10 +73,12 @@ __all__ = [
     "conventions",
     "dispersion_length",
     "gaussian_pulse",
+    "homogeneous_state",
     "nonlinear_length",
     "propagate",
     "sech_pulse",
     "soliton_order",
     "soliton_peak_power",
     "soliton_period",
+    "vacuum_noise",
 ]
