@@ -22,14 +22,16 @@ ty:
     uv run ty check
 
 # Run the unit tier, or the pytest arguments given.
+[positional-arguments]
 test *args:
-    if [ -z "{{ args }}" ]; then uv run pytest -m unit -n 4; else uv run pytest {{ args }}; fi
+    if [ "$#" -eq 0 ]; then uv run pytest -m unit -n 4; else uv run pytest "$@"; fi
 
-# Run the verification tier (about ten minutes), or the pytest arguments given.
+# Run the verification tier (a few minutes), or the pytest arguments given.
+[positional-arguments]
 verify *args:
-    uv run pytest -m verification {{ args }}
+    uv run pytest -m verification "$@"
 
-# Regenerate the front-page images and numbers of the docs (committed output).
+# Regenerate the front-page images and captions of the docs (committed output).
 front-page-data:
     JAX_PLATFORMS=cpu uv run --group docs python tools/front_page_data.py
 

@@ -1,13 +1,4 @@
 {
-  "D1_over_2pi_GHz": 227.2069123446163,
-  "D2_over_2pi_kHz": 2778.2774029187217,
-  "kappa_over_2pi_MHz": 193.41448903225805,
-  "f2": 6.0,
-  "zeta0_range": [
-    -2.0,
-    7.0
-  ],
-  "solitons": 6,
   "cells": {
     "comb-spectrum": "Comb lines of the steady soliton, in dB below the strongest; the pump line in ink.",
     "soliton": "Intracavity power against angle: one soliton on its dashed background.",
