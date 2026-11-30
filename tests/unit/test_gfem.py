@@ -19,6 +19,7 @@ C = 299792458.0
 F0 = C / 1.55e-6
 
 PUBLIC_NAMES = [
+    "CoupledModeParameters",
     "DampedOscillator",
     "DetuningScan",
     "Grid",
