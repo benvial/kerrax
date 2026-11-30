@@ -41,7 +41,15 @@ extensions = [
     "sphinx.ext.napoleon",
 ]
 
-exclude_patterns = ["_build", "**.ipynb_checkpoints", "jupyter_execute"]
+# adr/ and agents/ hold maintainers' local notes that may sit in a working copy;
+# they are not part of the site.
+exclude_patterns = [
+    "_build",
+    "**.ipynb_checkpoints",
+    "jupyter_execute",
+    "adr",
+    "agents",
+]
 
 # --- MyST ---------------------------------------------------------------------
 myst_enable_extensions = ["colon_fence", "dollarmath", "deflist", "substitution"]
