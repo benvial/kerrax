@@ -97,7 +97,7 @@ class Tabulated:
     A linear interpolant is not offered: its second derivative, which is
     :math:`\beta_2`, would vanish.
 
-    Outside the band, see :meth:`__call__`.
+    Outside the band, see ``__call__``.
 
     Args:
         omega: Sample angular frequencies in rad/s, finite and distinct, in
@@ -196,7 +196,7 @@ class Tabulated:
         *,
         outside: Literal["linear", "constant"] = "linear",
     ) -> Array:
-        r"""The derivative of order 1 or 2 of :meth:`__call__` in :math:`\omega`."""
+        r"""The derivative of order 1 or 2 of ``__call__`` in :math:`\omega`."""
         if order not in (1, 2):
             raise ValueError(f"order must be 1 or 2, got {order!r}.")
         return self._eval(omega, outside, order)
