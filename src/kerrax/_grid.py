@@ -10,10 +10,8 @@ import numpy as np
 from jax.core import Tracer
 from jax.typing import ArrayLike
 
+from kerrax._constants import C as _C
 from kerrax._pytree import register_fields
-
-# Speed of light in vacuum, m/s (exact, SI definition).
-_C = 299792458.0
 
 _LAMBDA_MIN = 1e-8
 _LAMBDA_MAX = 1e-3
