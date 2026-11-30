@@ -108,9 +108,10 @@ def _theme_entry(path: Path, theme: str) -> dict[str, str]:
 def _compare(where: str, copy: dict[str, str], expected: dict[str, str]) -> None:
     """Fail naming every entry of ``copy`` that differs from its CSS token."""
     wrong = [
-        f"{where} {key}: {copy[key]} != {want}"
+        f"{where} {key}: "
+        + ("missing" if copy.get(key) is None else f"{copy[key]} != {want}")
         for key, want in expected.items()
-        if copy[key].lower() != want
+        if copy.get(key) is None or copy[key].lower() != want
     ]
     assert not wrong, "; ".join(wrong)
 

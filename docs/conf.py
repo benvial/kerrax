@@ -2,7 +2,7 @@
 
 Build with ``just docs`` (or ``uv run --python 3.13 --group site sphinx-build
 docs docs/_build/html``). The build executes no code but this file's imports:
-the front page's images and hero numbers are committed files under
+the front page's images and captions are committed files under
 ``_static/front/``.
 """
 
