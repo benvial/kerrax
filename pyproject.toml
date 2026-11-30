@@ -30,8 +30,11 @@ test = ["pytest>=8.3", "pytest-xdist>=3.6"]
 # Building the docs site (docs/conf.py). Python >= 3.13 only
 # ([tool.uv.dependency-groups] below): Sphinx 9.2 does not support 3.12.
 site = [
+  "ipykernel>=6.29",
+  "matplotlib>=3.9",
   "myst-nb~=1.4",
   "myst-parser~=5.1",
+  "nbconvert>=7.16",
   "pagefind[bin]==1.5.2",
   "shibuya==2026.7.12",
   "sphinx~=9.2.0",
