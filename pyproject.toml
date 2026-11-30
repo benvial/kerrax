@@ -31,6 +31,7 @@ test = ["pytest>=8.3", "pytest-xdist>=3.6"]
 # ([tool.uv.dependency-groups] below): Sphinx 9.2 does not support 3.12.
 site = [
   "ipykernel>=6.29",
+  "latex2mathml>=3.77",
   "matplotlib>=3.9",
   "myst-nb~=1.4",
   "myst-parser~=5.1",

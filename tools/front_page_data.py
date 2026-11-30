@@ -31,6 +31,7 @@ OUT = ROOT / "docs" / "_static" / "front"
 CELLS = OUT / "cells"
 STYLES = ROOT / "docs" / "_mpl"
 sys.path.insert(0, str(ROOT / "examples"))
+sys.path.insert(0, str(ROOT / "docs" / "_ext"))
 
 # Scan of the hero: the example's, with more snapshots so the image is sharp.
 LIFETIMES = 300
@@ -276,7 +277,7 @@ CAPTIONS = {
     "ring": "A ring with its bus waveguide; the arc is the pulse circulating in it.",
     "dispersion": (
         "Integrated dispersion $D_\\mathrm{int}(\\mu)$ in MHz of the ring, "
-        "$\\beta_2=-60$ ps$^2$/km."
+        "$\\beta_2=-60\\ \\mathrm{ps}^2/\\mathrm{km}$."
     ),
     "sensitivity": (
         "$\\partial P_\\mu/\\partial\\beta_2$ of each comb line, through the "
@@ -380,7 +381,10 @@ def inverse_design_data(ring, grid, pump, state) -> dict:
 def main() -> None:
     """Compute the data, write the images and ``front.json``."""
     start = time.perf_counter()
+    from kerrax_figures import register_fonts
     from soliton_comb import F2, N_MODES, ZETA0, docs_ring
+
+    register_fonts()
 
     for theme in THEMES:
         mpl.colormaps.register(
