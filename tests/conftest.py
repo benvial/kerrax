@@ -1,8 +1,10 @@
 """Mark every test by its directory (tests/unit is unit); share compiles under xdist."""
 
+import contextlib
 import shutil
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,3 +46,62 @@ def pytest_collection_modifyitems(items):
         for tier in _TIERS:
             if tier in Path(item.fspath).parts:
                 item.add_marker(getattr(pytest.mark, tier))
+
+
+def _scan_lengths(jaxpr):
+    """Lengths of every ``scan`` in a jaxpr, nested ones included."""
+    lengths = set()
+    for eqn in jaxpr.eqns:
+        if eqn.primitive.name == "scan":
+            lengths.add(eqn.params["length"])
+        for value in eqn.params.values():
+            for item in value if isinstance(value, (list, tuple)) else [value]:
+                inner = getattr(item, "jaxpr", item)  # closed jaxprs
+                if hasattr(inner, "eqns"):
+                    lengths |= _scan_lengths(inner)
+    return lengths
+
+
+@pytest.fixture(scope="session")
+def block_replay():
+    """Switch the replay between its blocks and one block of :math:`K` slots.
+
+    One block of :math:`K` slots is the flat replay.
+    ``single()`` is a context manager; the patch reaches only programs traced after
+    it, and jit caches keep the traces made with the other block shape, so ``single()``
+    clears them on entry and exit. ``scan_lengths`` traces ``fn`` and returns the
+    lengths of its scans, so a test can assert that the patch reached the program:
+    one block of :math:`K` slots has a scan of length :math:`K`, the natural blocks
+    have none.
+    """
+    import jax
+
+    from kerrax import _replay
+
+    @contextlib.contextmanager
+    def single():
+        # inner jits keep the traces they made with the other block shape
+        jax.clear_caches()
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(_replay, "_block_shape", lambda k: (1, k))
+            try:
+                yield
+            finally:
+                jax.clear_caches()
+
+    def scan_lengths(fn, *args):
+        return _scan_lengths(jax.make_jaxpr(fn)(*args).jaxpr)
+
+    return SimpleNamespace(single=single, scan_lengths=scan_lengths)
+
+
+@pytest.fixture(scope="session")
+def compiled_temp_bytes():
+    """Temp bytes of the compiled ``fn`` on the given abstract arguments, or None."""
+    import jax
+
+    def temp_bytes(fn, *specs):
+        stats = jax.jit(fn).lower(*specs).compile().memory_analysis()
+        return None if stats is None else stats.temp_size_in_bytes
+
+    return temp_bytes

@@ -71,9 +71,11 @@ def replay(
         out = lax.cond(s > 0, lambda a: step(a, s * dz, t), lambda a: a, spectrum)
         return (out, t + s * dz), None
 
-    n_blocks, block = _block_shape(fractions.shape[1])
+    n_blocks, block_size = _block_shape(fractions.shape[1])
     # zero fractions pad the row to whole blocks; padding slots are skipped exactly
-    fractions = jnp.pad(fractions, ((0, 0), (0, n_blocks * block - fractions.shape[1])))
+    fractions = jnp.pad(
+        fractions, ((0, 0), (0, n_blocks * block_size - fractions.shape[1]))
+    )
 
     @jax.checkpoint
     def segment(spectrum, xs):
@@ -90,7 +92,7 @@ def replay(
             ), None
 
         (spectrum, _), _ = lax.scan(
-            block_body, (spectrum, t_start), row.reshape(n_blocks, block)
+            block_body, (spectrum, t_start), row.reshape(n_blocks, block_size)
         )
         return spectrum, spectrum
 

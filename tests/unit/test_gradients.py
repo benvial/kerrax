@@ -206,21 +206,36 @@ def _scaled_gradient(g):
 
 
 def test_block_replay_gradient_matches_the_single_block_replay(
-    request, compiled, monkeypatch
+    request, compiled, block_replay
 ):
     method = _method_of(request)
     _, value, grad = compiled
     n_steps = int(frozen(method).accepted.max())
     assert _replay._block_shape(MAX_STEPS) == (20, 20)  # 13 used blocks, 7 skipped
     j_block, g_block = float(value(X0)), _scaled_gradient(grad(X0))
-    # the patch reaches only programs traced after it: fresh jits, no internal jit
-    monkeypatch.setattr(_replay, "_block_shape", lambda k: (1, k))
-    j_single = float(jax.jit(lambda x: objective(x, method))(X0))
-    g_single = _scaled_gradient(jax.jit(jax.grad(lambda x: objective(x, method)))(X0))
+
+    # the patch reaches only programs traced after it: fresh jits, and the scan
+    # lengths show that it reached the program (400 slots in one block, or 20 x 20)
+    def forward(x):
+        return objective(x, method)
+
+    lengths = block_replay.scan_lengths(forward, X0)
+    assert 20 in lengths
+    assert 400 not in lengths
+    with block_replay.single():
+        lengths = block_replay.scan_lengths(forward, X0)
+        assert 400 in lengths
+        assert 20 not in lengths
+        j_single = float(jax.jit(lambda x: objective(x, method))(X0))
+        g_single = _scaled_gradient(
+            jax.jit(jax.grad(lambda x: objective(x, method)))(X0)
+        )
     # R: one rounding per step in the forward, 3 n eps relative (measured 0).
     assert abs(j_block - j_single) <= 3 * n_steps * EPS * abs(j_single)
-    # R: regrouping the reverse sums by block; normwise over the gradient scaled by
-    # each leaf's physical size. 3 x the worst measured over both methods, two
+    # R: blocking regroups the cotangent sum over the steps, which is rounded again;
+    # each leaf moves by eps times the condition number of that sum, and no closed
+    # law gives it here. Normwise over the gradient scaled by each leaf's physical
+    # size, the bound is 3 x the worst measured over both methods, two
     # jax versions and block sizes {20, 7, 3} (3.2 eps, jax 0.8.3, split step).
     assert np.linalg.norm(g_block - g_single) <= 3 * 3.2 * EPS * np.linalg.norm(
         g_single

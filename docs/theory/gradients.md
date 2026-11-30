@@ -79,15 +79,15 @@ $$
 $$
 
 complex numbers for $m$ segments and $N$ points, however many steps were
-accepted. $c_0$ is the work space of one step, measured between about 28 and 56
-fields for `rk4ip` with a Raman response and for `split_step` (jax 0.12.1, CPU;
-the value depends on the method and on which parameters are differentiated).
+accepted. $c_0$ is the work space of one step, measured at 28 to 35
+fields for `rk4ip` with a Raman response and at 48 to 56 for `split_step`
+(jax 0.12.1, CPU; the value depends on which parameters are differentiated).
 At $N=2^{14}$, one segment and `max_steps=20000`, that is about 320 fields,
-80 MiB (compiled temporary memory, jax 0.12.1, CPU; about twice as much on
-jax 0.8.3). The schedule adds $m K$ real numbers, which count only on small
-grids. The price is one more forward pass of each step during the reverse
-sweep. `max_steps` is therefore a step budget with a square-root memory cost, and blocks of
-padding cost no time.
+78 MiB (compiled temporary memory, jax 0.12.1, CPU; about three times as
+much, 250 MiB, on jax 0.8.3). The schedule adds $m K$ real numbers, which count
+only on small grids. The price is one more forward pass of each step during the reverse
+sweep. `max_steps` is therefore a step budget with a square-root memory cost, and
+blocks of padding cost no time.
 
 Under `vmap` each batch member plans its own schedule and every slot runs,
 padding included, so there a large `max_steps` costs time. Pass one schedule

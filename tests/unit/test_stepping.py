@@ -303,11 +303,6 @@ def test_replay_gradient_of_the_scan_matches_finite_differences():
 BLOCK_K = 13  # prime: B = 4 blocks of 4 slots, 3 padding slots in the last block
 
 
-def _single_block(monkeypatch):
-    """Force one block of K slots: numerically the flat replay (the reference)."""
-    monkeypatch.setattr(_replay, "_block_shape", lambda k: (1, k))
-
-
 def _edge_patterns(k):
     """Used slots per pattern, for the natural block size (call before patching)."""
     b = _replay._block_shape(k)[1]
@@ -365,11 +360,21 @@ def _edge_runs(k, patterns, method="rk4ip"):
     return res
 
 
-def test_block_replay_matches_the_single_block_replay_on_edge_shapes(monkeypatch):
+def test_block_replay_matches_the_single_block_replay_on_edge_shapes(block_replay):
     patterns = _edge_patterns(BLOCK_K)
+    params, vg = _edge_value_and_grad()
+    fractions = _edge_fractions(BLOCK_K, [0])
+    # the scan lengths show that the patch reaches the program: 4 blocks of 4 slots,
+    # or one block of 13
+    lengths = block_replay.scan_lengths(vg, params, fractions)
+    assert 4 in lengths
+    assert BLOCK_K not in lengths
     block = _edge_runs(BLOCK_K, patterns)
-    _single_block(monkeypatch)
-    single = _edge_runs(BLOCK_K, patterns)
+    with block_replay.single():
+        lengths = block_replay.scan_lengths(vg, params, fractions)
+        assert BLOCK_K in lengths
+        assert 4 not in lengths
+        single = _edge_runs(BLOCK_K, patterns)
     assert set(block) == {"n=1", "n=B", "n=B+1", "n=K", "gap", "interior", "tail"}
     for name in block:
         out_b, g_b = block[name]
@@ -431,15 +436,15 @@ def test_single_slot_blocks_equal_two_direct_steps():
     ga = jax.jit(jax.grad(loss(via_replay)))(w)
     gb = jax.jit(jax.grad(loss(direct)))(w)
     # R: program structure differs (scan and cond against straight code), measured
-    # 27.5 eps normwise, x3 = 1.8e-14.
-    assert np.linalg.norm(ga - gb) <= 1.8e-14 * np.linalg.norm(gb)
+    # 27.5 eps normwise; bound 3 x 27.5 eps.
+    assert np.linalg.norm(ga - gb) <= 3 * 27.5 * EPS * np.linalg.norm(gb)
 
 
 MEMORY_N = 256  # grid points of the memory-law fibre
 MEMORY_K = (256, 4096)
 
 
-def _gradient_temp_bytes(k, n_points=MEMORY_N):
+def _gradient_temp_bytes(temp_bytes, k, n_points=MEMORY_N):
     """Temp bytes of the compiled gradient on ``k`` slots (compile only), or None."""
     t0 = 100e-15
     grid = kx.Grid(n_points, 40 * t0, 1550e-9)
@@ -462,17 +467,18 @@ def _gradient_temp_bytes(k, n_points=MEMORY_N):
         return jnp.sum(jnp.abs(res.envelope[-1]) ** 2)
 
     spec = jax.ShapeDtypeStruct((1, k), jnp.float64)
-    stats = jax.jit(jax.grad(loss)).lower(0.1, spec).compile().memory_analysis()
-    return None if stats is None else stats.temp_size_in_bytes
+    return temp_bytes(jax.grad(loss), 0.1, spec)
 
 
-def test_gradient_memory_grows_with_the_square_root_of_the_step_budget(monkeypatch):
+def test_gradient_memory_grows_with_the_square_root_of_the_step_budget(
+    block_replay, compiled_temp_bytes
+):
     levels = [_replay._block_shape(k) for k in MEMORY_K]
     # the stored fields per segment are n_b + B: 32 at K = 256, 128 at K = 4096
     delta_fields = sum(n_b + b for n_b, b in levels[1:]) - sum(
         n_b + b for n_b, b in levels[:-1]
     )
-    temp = [_gradient_temp_bytes(k) for k in MEMORY_K]
+    temp = [_gradient_temp_bytes(compiled_temp_bytes, k) for k in MEMORY_K]
     if None in temp:
         pytest.skip("this backend reports no compiled memory statistics")
     # R: the temp is (n_b + B) c1 + c0 fields of 16 N bytes; c0 cancels in the
@@ -481,8 +487,8 @@ def test_gradient_memory_grows_with_the_square_root_of_the_step_budget(monkeypat
     assert temp[1] - temp[0] <= bound
     # negative control: one block of K slots stores K fields; measured 3851 (jax
     # 0.12.1) to 9641 (jax 0.8.3) fields against a bound of 528
-    monkeypatch.setattr(_replay, "_block_shape", lambda k: (1, k))
-    single = [_gradient_temp_bytes(k) for k in MEMORY_K]
+    with block_replay.single():
+        single = [_gradient_temp_bytes(compiled_temp_bytes, k) for k in MEMORY_K]
     assert single[1] - single[0] > bound
 
 

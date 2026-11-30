@@ -555,7 +555,8 @@ def test_adaptive_two_soliton_snapshots_follow_the_exact_solution(method):
     # $2.4\,\mathrm{rtol}^{2/3}$
     # (3x the measured), well above the grid floor of 6e-10.
     bound = {"rk4ip": 70.0, "split_step": 2.4}[method] * rtol**power
-    res = planned(a0, kerr_waveguide(), xis * LD, method, rtol)
+    opts = kx.SolverOptions(method=method, rtol=rtol, max_steps=1024)  # ty: ignore[invalid-argument-type]
+    res = kx.propagate(a0, kerr_waveguide(), GRID, z=xis * LD, options=opts)
     assert bool(res.success)
     for j, xi in enumerate(xis):
         exact = np.sqrt(P1) * satsuma_yajima(xi, tau)
@@ -563,10 +564,10 @@ def test_adaptive_two_soliton_snapshots_follow_the_exact_solution(method):
     assert int(res.schedule.accepted.sum()) == int(res.n_steps)
     # the schedule keeps one row of max_steps slots per position, whatever the
     # replay's blocks
-    assert res.schedule.fractions.shape == (len(xis), 1024)
-    # each segment's fractions sum to one up to round-off (K eps with K <= 1024)
+    assert res.schedule.fractions.shape == (len(xis), opts.max_steps)
+    # each segment's fractions sum to one up to round-off (K eps, K = max_steps)
     sums = np.asarray(res.schedule.fractions).sum(axis=1)
-    assert np.max(np.abs(sums - 1)) < 1024 * EPS
+    assert np.max(np.abs(sums - 1)) < opts.max_steps * EPS
 
 
 def test_shock_delays_the_energy_centroid_by_its_first_order_amount():

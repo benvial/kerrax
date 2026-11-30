@@ -125,7 +125,9 @@ def test_order_ladder_every_successive_pair(method, counts, lo, hi):
 # -- memory of the gradient on the supercontinuum fibre --------------------------------
 
 
-def test_supercontinuum_gradient_memory_follows_the_square_root_law():
+def test_supercontinuum_gradient_memory_follows_the_square_root_law(
+    compiled_temp_bytes,
+):
     # the examples/supercontinuum.py fibre on its 2**14 grid, and its 20000-step budget
     betas = [
         -1.1830e-26, 8.1038e-41, -9.5205e-56, 2.0737e-70, -5.3943e-85,
@@ -154,12 +156,12 @@ def test_supercontinuum_gradient_memory_follows_the_square_root_law():
         return jnp.sum(jnp.abs(res.envelope[-1]) ** 2)
 
     spec = jax.ShapeDtypeStruct((1, k), jnp.float64)
-    stats = jax.jit(jax.grad(loss)).lower(0.11, spec).compile().memory_analysis()
-    if stats is None:
+    temp = compiled_temp_bytes(jax.grad(loss), 0.11, spec)
+    if temp is None:
         pytest.skip("this backend reports no compiled memory statistics")
-    fields = stats.temp_size_in_bytes / (16 * n_points)
+    fields = temp / (16 * n_points)
     # R: block replay stores about n_b + B = 283 fields per segment plus the working
-    # set of a step; measured 667 fields (167 MiB, jax 0.8.3) and 319 (80 MiB,
-    # jax 0.12.1), bound 3 x 667 = 2001 fields = 500 MiB. A flat replay stores a
-    # field per step: at least 20035 fields (5.0 GiB), 10 x over the bound.
-    assert fields <= 3 * 667, fields
+    # set of a step; measured 1014 fields (254 MiB, jax 0.8.3) and 313 (78 MiB,
+    # jax 0.12.1), bound 3 x 1014 = 3042 fields = 761 MiB. A flat replay stores a
+    # field per step: at least 20035 fields (5.0 GiB), 6.6 x over the bound.
+    assert fields <= 3 * 1014, fields
