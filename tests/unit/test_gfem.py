@@ -33,6 +33,9 @@ PUBLIC_NAMES = [
     "Resonator",
     "SampledRaman",
     "SolverOptions",
+    "SteadyState",
+    "SteadyStateError",
+    "SteadyStateOptions",
     "StepSchedule",
     "Tabulated",
     "Waveguide",
@@ -45,9 +48,11 @@ PUBLIC_NAMES = [
     "nonlinear_length",
     "propagate",
     "sech_pulse",
+    "soliton_ansatz",
     "soliton_order",
     "soliton_peak_power",
     "soliton_period",
+    "steady_state",
     "vacuum_noise",
 ]
 
