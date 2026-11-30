@@ -1,6 +1,6 @@
 [project]
 name = "kerrax"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Differentiable nonlinear optics in JAX: the generalized nonlinear Schrödinger equation for pulses in waveguides (Raman, self-steepening, two-photon absorption) and the Lugiato-Lefever equation for Kerr microresonators, in SI units, with gradients through the solve."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -21,6 +21,7 @@ dependencies = ["jax>=0.8.3", "numpy>=2.2"]
 [project.urls]
 Source = "https://github.com/benvial/kerrax"
 Issues = "https://github.com/benvial/kerrax/issues"
+Documentation = "https://bvial.info/kerrax/"
 
 [dependency-groups]
 dev = [{ include-group = "lint" }, { include-group = "test" }]

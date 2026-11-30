@@ -2,7 +2,7 @@
 
 Build with ``just docs`` (or ``uv run --python 3.13 --group site sphinx-build
 docs docs/_build/html``). The build executes no code but this file's imports:
-the front page's images and hero numbers are committed files under
+the front page's images and captions are committed files under
 ``_static/front/``.
 """
 
@@ -205,8 +205,7 @@ intersphinx_mapping = {
 # labels and the button. From the build: the diagram captions
 # (_static/front/front.json, written by the front-page data script; the
 # cell names stand in when it is absent) and the code panel (read from the
-# soliton-comb example). The numbers front.json also holds are a record of the
-# run; the page does not print them.
+# soliton-comb example).
 
 
 def _status(version: str) -> str:

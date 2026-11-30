@@ -14,7 +14,7 @@ these are what CI runs. [just](https://just.systems) lists every recipe with
 | `just format` | formats the code in place | seconds |
 | `just ty` | type-checks the package | seconds |
 | `just test` | the unit tier (`pytest -m unit`), or the pytest arguments you give | a few minutes |
-| `just verify` | the verification tier: convergence, manufactured-solution and gradient tests | about ten minutes |
+| `just verify` | the verification tier: convergence, manufactured-solution and gradient tests | a few minutes |
 
 The unit tier runs on every pull request on Linux, macOS and Windows with
 Python 3.12 and 3.13, and once more against the lowest dependency versions the
