@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import kerrax as kx
+from kerrax import _replay
 
 T0 = 100e-15
 B2 = -2e-26
@@ -18,6 +19,7 @@ GRID = kx.Grid(256, 40 * T0, 1550e-9)
 OMEGA = jnp.asarray(GRID.offset_omega)
 WEIGHT = jnp.exp(-((OMEGA * T0 - 2.0) ** 2))
 N_EPS = 6
+EPS = float(np.finfo(np.float64).eps)
 
 # Schedules frozen from the planner at the base point (RK4IP rtol 1e-8, split step
 # rtol 1e-6; about 250 steps each), padded to MAX_STEPS slots.
@@ -175,3 +177,80 @@ def test_taylor_remainder_has_slope_two(compiled, name, v):
     # gradient and slope 1 with a wrong one; measured 1.992-2.007 on every
     # leaf and both methods. The band [1.9, 2.1] separates 2 from 1 and 3.
     assert np.all((slopes > 1.9) & (slopes < 2.1)), slopes
+
+
+# -- block replay: reverse mode against one block, forward against reverse --
+
+
+def _method_of(request):
+    """The step method of the parametrised ``compiled`` fixture."""
+    return request.node.callspec.params["compiled"]
+
+
+def _scaled_gradient(g):
+    """Gradient leaves times their physical scale, concatenated.
+
+    Normwise over the leaves: per leaf, the cancelling ones (``tau2``) dominate the
+    relative error, the physical-scale sum does not.
+    """
+    parts = []
+    for k, v in sorted(g.items()):
+        if k == "envelope":  # the envelope enters through its norm
+            scale = float(jnp.linalg.norm(X0["envelope"]))
+        elif k == "gamma":
+            scale = abs(complex(X0["gamma"]))
+        else:
+            scale = scale_of(k, 1.0)
+        parts.append(np.atleast_1d(np.asarray(v) * scale).ravel())
+    return np.concatenate(parts)
+
+
+def test_block_replay_gradient_matches_the_single_block_replay(
+    request, compiled, block_replay
+):
+    method = _method_of(request)
+    _, value, grad = compiled
+    n_steps = int(frozen(method).accepted.max())
+    assert _replay._block_shape(MAX_STEPS) == (20, 20)  # 13 used blocks, 7 skipped
+    j_block, g_block = float(value(X0)), _scaled_gradient(grad(X0))
+
+    # the patch reaches only programs traced after it: fresh jits, and the scan
+    # lengths show that it reached the program (400 slots in one block, or 20 x 20)
+    def forward(x):
+        return objective(x, method)
+
+    lengths = block_replay.scan_lengths(forward, X0)
+    assert 20 in lengths
+    assert 400 not in lengths
+    with block_replay.single():
+        lengths = block_replay.scan_lengths(forward, X0)
+        assert 400 in lengths
+        assert 20 not in lengths
+        j_single = float(jax.jit(lambda x: objective(x, method))(X0))
+        g_single = _scaled_gradient(
+            jax.jit(jax.grad(lambda x: objective(x, method)))(X0)
+        )
+    # R: one rounding per step in the forward, 3 n eps relative (measured 0).
+    assert abs(j_block - j_single) <= 3 * n_steps * EPS * abs(j_single)
+    # R: blocking regroups the cotangent sum over the steps, which is rounded again;
+    # each leaf moves by eps times the condition number of that sum, and no closed
+    # law gives it here. Normwise over the gradient scaled by each leaf's physical
+    # size, the bound is 3 x the worst measured over both methods, two
+    # jax versions and block sizes {20, 7, 3} (3.2 eps, jax 0.8.3, split step).
+    assert np.linalg.norm(g_block - g_single) <= 3 * 3.2 * EPS * np.linalg.norm(
+        g_single
+    )
+
+
+def test_block_replay_forward_mode_agrees_with_reverse_mode(request, compiled):
+    method = _method_of(request)
+    _, _, grad = compiled
+    g = grad(X0)
+    jvp = jax.jit(lambda x, d: jax.jvp(lambda y: objective(y, method), (x,), (d,))[1])
+    for name, v in CASES:
+        d = direction(name, v)
+        forward, reverse = float(jvp(X0, d)), tree_dot(g, d)
+        # R: the two modes sum the same products in opposite orders, relative to
+        # |<g, d>|; 3 x the worst of 11 directions on both methods and jax versions
+        # (53.6 eps, jax 0.8.3, split step), 3.6e-14.
+        assert abs(forward - reverse) <= 3 * 53.6 * EPS * abs(reverse), name

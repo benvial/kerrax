@@ -11,7 +11,7 @@ import scipy.constants
 import scipy.integrate
 
 import kerrax as kx
-from kerrax import _planner
+from kerrax import _planner, _replay
 from kerrax._constants import HBAR, C
 from kerrax._replay import replay
 from kerrax._steppers import (
@@ -296,6 +296,220 @@ def test_replay_gradient_of_the_scan_matches_finite_differences():
         ]
     )
     np.testing.assert_allclose(g, fd, rtol=1e-7, atol=1e-9)
+
+
+# -- block replay: edge shapes against the single-block replay -----------------------
+
+BLOCK_K = 13  # prime: B = 4 blocks of 4 slots, 3 padding slots in the last block
+
+
+def _edge_patterns(k):
+    """Used slots per pattern, for the natural block size (call before patching)."""
+    b = _replay._block_shape(k)[1]
+    return {
+        "n=1": [0],
+        "n=B": list(range(b)),
+        "n=B+1": list(range(b + 1)),
+        "n=K": list(range(k)),
+        "gap": [0, k - 1],
+        # a used slot inside a block whose first slot is padding
+        "interior": [b + 1],
+        "tail": [k - 1],
+    }
+
+
+def _edge_fractions(k, used):
+    # segment 1 has zero length and an all-zero row; segment 2 is full
+    f = np.zeros((3, k))
+    f[0, used] = 1.0 / len(used)
+    f[2, :] = 1.0 / k
+    return jnp.asarray(f)
+
+
+def _edge_value_and_grad(method="rk4ip"):
+    """Parameters and ``value_and_grad`` of the edge-shape loss (fractions are data)."""
+    params = {
+        "s0": jnp.asarray([U0], dtype=jnp.complex128),
+        "dz": jnp.asarray([1.2, 0.0, 1.8]),
+        "w": jnp.asarray(SCAN_W),
+        "g": jnp.asarray(0.3 + 0.0j),
+    }
+
+    def loss(p, fr):
+        m = _scalar_medium(scan_w=p["w"])._replace(gamma=p["g"])
+        out = replay(p["s0"], p["dz"], fr, m, method)
+        return jnp.sum(jnp.abs(out) ** 2), out
+
+    return params, jax.value_and_grad(loss, has_aux=True)
+
+
+def _flat_gradient(g):
+    return np.concatenate(
+        [np.atleast_1d(np.asarray(x)).ravel() for x in jax.tree_util.tree_leaves(g)]
+    )
+
+
+def _edge_runs(k, patterns, method="rk4ip"):
+    """Forward and gradient per pattern; fractions traced, one jit per call."""
+    params, vg = _edge_value_and_grad(method)
+    fn = jax.jit(vg)
+    res = {}
+    for name, used in patterns.items():
+        (_, out), g = fn(params, _edge_fractions(k, used))
+        res[name] = (np.asarray(out), _flat_gradient(g))
+    return res
+
+
+def test_block_replay_matches_the_single_block_replay_on_edge_shapes(block_replay):
+    patterns = _edge_patterns(BLOCK_K)
+    params, vg = _edge_value_and_grad()
+    fractions = _edge_fractions(BLOCK_K, [0])
+    # the scan lengths show that the patch reaches the program: 4 blocks of 4 slots,
+    # or one block of 13
+    lengths = block_replay.scan_lengths(vg, params, fractions)
+    assert 4 in lengths
+    assert BLOCK_K not in lengths
+    block = _edge_runs(BLOCK_K, patterns)
+    with block_replay.single():
+        lengths = block_replay.scan_lengths(vg, params, fractions)
+        assert BLOCK_K in lengths
+        assert 4 not in lengths
+        single = _edge_runs(BLOCK_K, patterns)
+    assert set(block) == {"n=1", "n=B", "n=B+1", "n=K", "gap", "interior", "tail"}
+    for name in block:
+        out_b, g_b = block[name]
+        out_s, g_s = single[name]
+        # R: one rounding per step in the forward, 3 n eps relative, n <= 26 steps
+        # (measured 0).
+        assert np.max(np.abs(out_b - out_s)) <= 3 * 26 * EPS * np.max(np.abs(out_s)), (
+            name
+        )
+        # R: regrouping the reverse sums by block; normwise over the gradient of
+        # (s0, dz, scan w, gamma), 3 x the worst of a 110-case sweep (2.8 eps),
+        # 1.9e-15.
+        assert np.linalg.norm(g_b - g_s) <= 1.9e-15 * np.linalg.norm(g_s), name
+
+
+def test_vmap_over_the_edge_patterns_matches_the_loop():
+    # batched fractions turn the slot and block conds into selects
+    patterns = _edge_patterns(BLOCK_K)
+    loop = _edge_runs(BLOCK_K, patterns)
+    params, vg = _edge_value_and_grad()
+    fractions = jnp.stack([_edge_fractions(BLOCK_K, u) for u in patterns.values()])
+    (_, out), g = jax.jit(jax.vmap(vg, in_axes=(None, 0)))(params, fractions)
+    for i, name in enumerate(patterns):
+        out_l, g_l = loop[name]
+        # R: the batched program is compiled differently (selects, fusion), so it
+        # rounds differently; the single-block replay shows the same noise. 3 x the
+        # worst measured forward (15.0 eps, jax 0.12.1), 1.0e-14 relative.
+        assert np.max(np.abs(np.asarray(out[i]) - out_l)) <= 3 * 15.0 * EPS * np.max(
+            np.abs(out_l)
+        ), name
+        g_v = _flat_gradient(jax.tree.map(lambda a, i=i: a[i], g))
+        # R: the batched program sums the cotangents differently; normwise, 3 x the
+        # worst measured (63.0 eps, jax 0.12.1), 4.2e-14. A structural error is O(1).
+        assert np.linalg.norm(g_v - g_l) <= 3 * 63.0 * EPS * np.linalg.norm(g_l), name
+
+
+def test_single_slot_blocks_equal_two_direct_steps():
+    w = jnp.asarray(SCAN_W)
+    s0 = jnp.asarray([U0], dtype=jnp.complex128)
+
+    def medium(w):
+        return _scalar_medium(scan_w=w)._replace(gamma=jnp.asarray(0.3 + 0.0j))
+
+    def via_replay(w):
+        return replay(s0, jnp.asarray([1.2, 1.8]), jnp.ones((2, 1)), medium(w), "rk4ip")
+
+    def direct(w):
+        a = rk4ip_step(s0, 1.2, medium(w), t=0.0)
+        b = rk4ip_step(a, 1.8, medium(w), t=1.2)
+        return jnp.stack([a, b])
+
+    fa, fb = jax.jit(via_replay)(w), jax.jit(direct)(w)
+    # R: the same two steps, but a scan against straight-line code compiles to
+    # different op sequences; 3 x the worst measured, 11.7 eps relative (jax 0.8.3;
+    # 0 on jax 0.12.1).
+    assert np.max(np.abs(fa - fb)) <= 3 * 11.7 * EPS * np.max(np.abs(fb))
+
+    def loss(f):
+        return lambda w: jnp.sum(jnp.abs(f(w)) ** 2)
+
+    ga = jax.jit(jax.grad(loss(via_replay)))(w)
+    gb = jax.jit(jax.grad(loss(direct)))(w)
+    # R: program structure differs (scan and cond against straight code), measured
+    # 27.5 eps normwise; bound 3 x 27.5 eps.
+    assert np.linalg.norm(ga - gb) <= 3 * 27.5 * EPS * np.linalg.norm(gb)
+
+
+MEMORY_N = 256  # grid points of the memory-law fibre
+MEMORY_K = (256, 4096)
+
+
+def _gradient_temp_bytes(temp_bytes, k, n_points=MEMORY_N):
+    """Temp bytes of the compiled gradient on ``k`` slots (compile only), or None."""
+    t0 = 100e-15
+    grid = kx.Grid(n_points, 40 * t0, 1550e-9)
+    envelope = kx.sech_pulse(grid, peak_power=10.0, t0=t0)
+    options = kx.SolverOptions(method="rk4ip", max_steps=k)
+
+    def loss(gamma, fractions):
+        guide = kx.Waveguide(
+            dispersion=jnp.asarray([-2e-26]), gamma=gamma, shock_time=0.0
+        )
+        schedule = kx.StepSchedule(
+            fractions=fractions,
+            accepted=jnp.asarray([k]),
+            rejected=jnp.asarray([0]),
+            method="rk4ip",
+        )
+        res = kx.propagate(
+            envelope, guide, grid, z=0.01, options=options, schedule=schedule
+        )
+        return jnp.sum(jnp.abs(res.envelope[-1]) ** 2)
+
+    spec = jax.ShapeDtypeStruct((1, k), jnp.float64)
+    return temp_bytes(jax.grad(loss), 0.1, spec)
+
+
+def test_gradient_memory_grows_with_the_square_root_of_the_step_budget(
+    block_replay, compiled_temp_bytes
+):
+    levels = [_replay._block_shape(k) for k in MEMORY_K]
+    # the stored fields per segment are n_b + B: 32 at K = 256, 128 at K = 4096
+    delta_fields = sum(n_b + b for n_b, b in levels[1:]) - sum(
+        n_b + b for n_b, b in levels[:-1]
+    )
+    temp = [_gradient_temp_bytes(compiled_temp_bytes, k) for k in MEMORY_K]
+    if None in temp:
+        pytest.skip("this backend reports no compiled memory statistics")
+    # R: the temp is (n_b + B) c1 + c0 fields of 16 N bytes; c0 cancels in the
+    # increment, c1 measured 1.00 (jax 0.12.1) and 1.83 (jax 0.8.3), so 3 x 1.83.
+    bound = 3 * 1.83 * delta_fields * 16 * MEMORY_N
+    assert temp[1] - temp[0] <= bound
+    # negative control: one block of K slots stores K fields; measured 3851 (jax
+    # 0.12.1) to 9641 (jax 0.8.3) fields against a bound of 528
+    with block_replay.single():
+        single = [_gradient_temp_bytes(compiled_temp_bytes, k) for k in MEMORY_K]
+    assert single[1] - single[0] > bound
+
+
+def test_block_shape_invariants_for_every_budget():
+    for k in range(1, 100_001):
+        n_b, b = _replay._block_shape(k)
+        assert b * b >= k > (b - 1) ** 2
+        assert n_b == -(-k // b)
+        assert 0 <= n_b * b - k < b
+        assert n_b <= b
+
+
+@pytest.mark.parametrize(
+    ("k", "want"),
+    [(1, (1, 1)), (5, (2, 3)), (13, (4, 4)), (16, (4, 4)), (400, (20, 20)),
+     (512, (23, 23)), (20000, (141, 142))],
+)  # fmt: skip
+def test_block_shape_spot_pairs(k, want):
+    assert _replay._block_shape(k) == want
 
 
 # -- messages and checks by axis -----------------------------------------------------

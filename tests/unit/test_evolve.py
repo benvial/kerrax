@@ -9,6 +9,7 @@ import pytest
 from scipy.constants import c
 
 import kerrax as kx
+from kerrax import _replay
 from kerrax.errors import PropagationError
 
 EPS = np.finfo(np.float64).eps
@@ -381,8 +382,12 @@ def test_l17_a_detuning_ramp_converges_at_fourth_order():
 # --- L18: gradients on a frozen schedule (Taylor test) ---
 
 
-@pytest.fixture(scope="module")
-def taylor():
+def scan_problem(n_steps):
+    """The L18 objective ``comb(q)`` on ``n_steps`` equal steps of a 400-slot budget.
+
+    ``q`` is (detuning at the first knot, at the second, time of the second knot,
+    beta2, pump power, gamma, group index), and ``base`` is its value.
+    """
     r0 = ring(0.2)
     grid = r0.grid(64)
     pump0 = pump_of(r0, grid, 4.0, 6.0)
@@ -399,7 +404,7 @@ def taylor():
             NG,
         ]
     )
-    fixed = uniform_schedule(400, 400)
+    fixed = uniform_schedule(n_steps, 400)
 
     def comb(q):
         wg = kx.Waveguide(
@@ -424,6 +429,12 @@ def taylor():
         )
         return jnp.sum(out.comb_power[-1][1:]) / out.pump.power
 
+    return comb, base
+
+
+@pytest.fixture(scope="module")
+def taylor():
+    comb, base = scan_problem(400)
     return jax.jit(comb), jax.jit(lambda q, d: jax.jvp(comb, (q,), (d,))), base
 
 
@@ -449,6 +460,69 @@ def test_l18_taylor_remainder_of_the_scan_gradient_is_second_order(taylor):
         # measured 1.9993-2.0000 on all eight.
         slope = np.polyfit(np.log(eps[-3:]), np.log(rem[-3:]), 1)[0]
         assert 1.9 <= slope <= 2.1, (name, slope, rem)
+
+
+# --- block replay: the L18 scan on 150 of 400 slots, against one block ---
+
+
+@pytest.fixture(scope="module")
+def scan_gradients(block_replay):
+    """Value, reverse gradient and forward derivatives, block and single-block replay.
+
+    The gradients are scaled by ``base`` (a relative change of each parameter). The
+    schedule leaves 7 full blocks, 1 partial block and 12 skipped ones. The patch
+    reaches only programs traced after it, so each run traces fresh functions, and
+    the scan lengths of the traced program show that it reached them.
+    """
+    comb, base = scan_problem(150)
+    assert _replay._block_shape(400) == (20, 20)
+    b = np.asarray(base)
+
+    def run(blocks):
+        def fresh(q):  # a new function object: no trace of the other run is reused
+            return comb(q)
+
+        lengths = block_replay.scan_lengths(fresh, base)
+        assert (20 in lengths, 400 in lengths) == (blocks, not blocks), lengths
+        value = float(jax.jit(fresh)(base))
+        grad = np.asarray(jax.jit(jax.grad(fresh))(base)) * b
+        jvp = jax.jit(lambda q, d: jax.jvp(fresh, (q,), (d,))[1])
+        forward = np.array(
+            [float(jvp(base, jnp.asarray(np.eye(7)[i]) * base[i])) for i in range(7)]
+        )
+        return value, grad, forward
+
+    block = run(blocks=True)
+    with block_replay.single():
+        single = run(blocks=False)
+    return block, single
+
+
+def test_block_replay_of_the_scan_matches_the_single_block_replay(scan_gradients):
+    (j_block, g_block, _), (j_single, g_single, _) = scan_gradients
+    # R: one rounding per step in the forward, 3 n eps relative, n = 150 steps
+    # (measured 0).
+    assert abs(j_block - j_single) <= 3 * 150 * EPS * abs(j_single)
+    # R: blocking regroups the cotangent sums, each rounded again and amplified by
+    # its condition number; normwise over the gradient scaled by the parameters. The
+    # group-index cotangent is a sum of large cancelling terms (no closed law for its
+    # condition number) and carries all of the gap (2.4e-13 to 6.8e-12 on its own);
+    # the other six agree to 6e-15. 3 x the worst over n in {150, 400} and block
+    # sizes {20, 7, 3} (2.95e-12, jax 0.8.3).
+    gap = np.linalg.norm(g_block - g_single) / np.linalg.norm(g_single)
+    assert gap <= 3 * 2.95e-12, gap
+
+
+def test_block_replay_of_the_scan_forward_mode_agrees_with_reverse_mode(
+    scan_gradients,
+):
+    (_, g_block, f_block), _ = scan_gradients
+    # R: the two modes sum the same products in opposite orders, so the gap is a
+    # rounding amplified by the condition number of the cancelling group-index sum
+    # (no closed law). Scaled normwise over the 7 parameters; 3 x the
+    # worst measured (2.88e-12, jax 0.12.1; 1.81e-12 on 0.8.3).
+    gap = np.linalg.norm(f_block - g_block) / np.linalg.norm(g_block)
+    assert gap <= 3 * 2.88e-12, gap
 
 
 # --- L19: jit against eager ---

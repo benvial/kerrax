@@ -208,6 +208,9 @@ Steady-state residual
 Step budget
 :   `max_steps`, the number of step slots available per segment. See [Grid and accuracy](howto/grid-and-accuracy.md).
 
+Step block
+:   A group of about $\sqrt{\mathtt{max\_steps}}$ consecutive step slots of one segment, which reverse mode stores and recomputes as a unit. See [Gradients through the solvers](theory/gradients.md).
+
 Step schedule
 :   The accepted step lengths of a propagation or evolution, stored as fractions of each segment's length. See [Gradients through the solvers](theory/gradients.md).
 
