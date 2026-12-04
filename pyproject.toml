@@ -11,7 +11,11 @@ classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Intended Audience :: Science/Research",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering :: Physics",
+  "Typing :: Typed",
 ]
 # JAX gets a floor only, the same as gfem's (the oldest JAX the unit tier passes
 # on, CI's lowest job): a cap would collide with optax / equinox in users'
