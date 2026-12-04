@@ -653,12 +653,9 @@ def _cubic_branch(coeffs: Array, branch: str) -> Array:
     def slope(x):
         return (3 * c3 * x + 2 * c2) * x + c1
 
-    # One Newton step N(x, c) = x - p(x, c)/p'(x, c) from the stopped root x0 has
-    # the exact first derivative (the root's own motion drops out because
-    # \partial_x N = p p''/p'^2 vanishes at a root) but a wrong second one, which
-    # needs the motion of x0 inside \partial_c N. A second step taken from the
-    # differentiated first one supplies it: the derivative of its argument is then
-    # exact to first order, which is all a Hessian takes. The value changes by
-    # round-off only.
+    # One Newton step from the stopped root is exact to first order only. A Newton
+    # step squares the error of its argument, so a second step, taken from the
+    # differentiated result of the first, is exact beyond the second order that a
+    # Hessian needs. The value changes by round-off only.
     first = root - poly(root) / slope(root)
     return first - poly(first) / slope(first)

@@ -317,7 +317,7 @@ FLAT_C = {"lower": 78.9, "upper": 8.76}
 
 
 def flat_power(branch):
-    """$|E|^2$ of the flat state in the scaled pump power and detuning."""
+    """:math:`|E|^2` of the flat state in the scaled pump power and detuning."""
     r = ring(1.0)
     _, grid, pump, _, _ = evolve_case()
 
@@ -351,25 +351,31 @@ def test_flat_state_hessian_matches_central_differences_of_its_gradient(branch, 
 SEEDED_C = 78.7
 
 
-def seeded_evolve(s):
+def seeded_evolve():
     """Intracavity power after an evolution seeded by the flat state of the pump."""
+    # built eagerly: a grid cannot be built inside the traces of the derivatives
     seed, grid, pump, t, plan = evolve_case()
     r = ring(1.0)
-    p = kx.Pump(power=pump.power * s[0], detuning=pump.detuning * s[1])
-    # a fixed ripple on the flat state, so the evolution is not trivially stationary
-    start = kx.homogeneous_state(r, grid, p, branch="lower") + 0.05 * seed
-    out = kx.evolve(start, r, grid, pump=p, t=t, schedule=plan)
-    return out.intracavity_power[-1]
+
+    def f(s):
+        p = kx.Pump(power=pump.power * s[0], detuning=pump.detuning * s[1])
+        # a fixed ripple on the flat state, so the evolution is not stationary
+        start = kx.homogeneous_state(r, grid, p, branch="lower") + 0.05 * seed
+        out = kx.evolve(start, r, grid, pump=p, t=t, schedule=plan)
+        return out.intracavity_power[-1]
+
+    return f
 
 
 @pytest.mark.parametrize("order", [fwd_rev, rev_rev])
 def test_evolve_seeded_by_the_flat_state_matches_central_differences(order):
+    f = seeded_evolve()
     x, step = jnp.ones(2), 1e-4
-    g = jax.jit(jax.grad(seeded_evolve))
+    g = jax.jit(jax.grad(f))
     fd = jnp.stack(
         [(g(x + step * e) - g(x - step * e)) / (2 * step) for e in jnp.eye(2)]
     )
-    h = order(seeded_evolve, x)
+    h = order(f, x)
     err = float(jnp.max(jnp.abs(fd - h)) / jnp.max(jnp.abs(h)))
     # truncation law c step^2 plus round-off eps/step; c measured at steps 1e-2,
     # 1e-3, 1e-4 (errors 7.94e-3, 7.86e-5, 7.86e-7), the same in both orders and
