@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The reverse-mode memory of gradients through `propagate` and `evolve` grows with the square root of `max_steps`, not linearly, so a large step budget is cheap to differentiate. See [Gradients through the solvers](../theory/gradients.md).
+- Second derivatives through `propagate`, `evolve` and `steady_state` are now right. Before, they were silently wrong without an explicit `schedule`, NaN where the field is exactly zero, and NaN or wrong for forward-over-forward through `steady_state`.
 
 ## 0.1.0
 

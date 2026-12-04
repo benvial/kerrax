@@ -10,6 +10,8 @@ import jax.numpy as jnp
 import numpy as np
 from jax import Array
 
+from kerrax._nonlinear import _squared_modulus
+
 
 def _mode_indices(n: int) -> np.ndarray:
     r"""The signed FFT bins :math:`0,1,\dots,-2,-1` of an :math:`N`-point grid."""
@@ -31,12 +33,12 @@ class LineObservables:
     @property
     def mode_power(self) -> Array:
         r"""The intracavity power :math:`|\tilde E_\mu|^2` in W per resonance."""
-        return jnp.abs(jnp.fft.ifft(self.field, axis=-1)) ** 2  # ty: ignore[unresolved-attribute]
+        return _squared_modulus(jnp.fft.ifft(self.field, axis=-1))  # ty: ignore[unresolved-attribute]
 
     @property
     def intracavity_power(self) -> Array:
         r"""The mean power :math:`\langle|E|^2\rangle=\sum_\mu|\tilde E_\mu|^2` in W."""
-        return jnp.mean(jnp.abs(self.field) ** 2, axis=-1)  # ty: ignore[unresolved-attribute]
+        return jnp.mean(_squared_modulus(self.field), axis=-1)  # ty: ignore[unresolved-attribute]
 
     @property
     def through_port(self) -> Array:
@@ -52,7 +54,7 @@ class LineObservables:
     def transmission(self) -> Array:
         r"""The through-port transmission :math:`\langle|E_\mathrm{out}|^2\rangle/P`."""
         power = jnp.asarray(self.pump.power)  # ty: ignore[unresolved-attribute]
-        return jnp.mean(jnp.abs(self.through_port) ** 2, axis=-1) / power
+        return jnp.mean(_squared_modulus(self.through_port), axis=-1) / power
 
     @property
     def comb_power(self) -> Array:
@@ -60,4 +62,4 @@ class LineObservables:
 
         Its unit is W.
         """
-        return jnp.abs(jnp.fft.ifft(self.through_port, axis=-1)) ** 2
+        return _squared_modulus(jnp.fft.ifft(self.through_port, axis=-1))
