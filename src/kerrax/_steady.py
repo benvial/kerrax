@@ -317,6 +317,29 @@ def _solve_residual(matvec, rhs, dx):
     return jnp.where(norm > 0, r / jnp.where(norm > 0, norm, 1.0), 0.0)
 
 
+def _norm_or_one(b):
+    """The norm of ``b``, or 1 for a zero ``b`` (so scaling by it is safe)."""
+    n = jnp.linalg.norm(b)
+    return jnp.where(n > 0, n, 1.0)
+
+
+def _scaled_checked_solve(solve_unit, apply, b):
+    r"""Solve ``apply(dx) = b`` with ``b`` scaled to unit norm; NaN if above the bound.
+
+    ``solve_unit`` solves for a right-hand side of unit norm. JAX's gmres also
+    stops when the preconditioned residual is below machine epsilon in absolute
+    terms, and the right-hand side of a second derivative of SI parameters
+    (tangent products, e.g. :math:`1/\delta^2` with
+    :math:`\delta=2.4\times10^9` rad/s) can be smaller than that, so an
+    unscaled solve would return 0 or NaN. GMRES also drops its convergence flag:
+    the achieved relative residual is recomputed and a solve above the bound is
+    NaN, like a failed state.
+    """
+    size = _norm_or_one(b)
+    dx = size * solve_unit(b / size)
+    return dx * _converged_mask(_solve_residual(apply, b, dx))
+
+
 def _converged_mask(res):
     """1 where a derivative solve met its bound, NaN where it did not (or is NaN)."""
     return jnp.where(res <= _DERIVATIVE_RESIDUAL, 1.0, jnp.nan)
@@ -481,17 +504,11 @@ def _root_jvp(grid, options, linear, primals, tangents):
                 solve_method="batched",
             )[0]
 
-        # GMRES drops its convergence flag: the achieved relative residual is
-        # recomputed and a solve above the bound is NaN, like a failed state
         def solve_checked(_, b):
-            dx = solve(b, _DERIVATIVE_TOL)
-            return dx * _converged_mask(_solve_residual(matvec, b, dx))
+            return _scaled_checked_solve(lambda u: solve(u, _DERIVATIVE_TOL), matvec, b)
 
         def solve_t_checked(_, b):
-            dx = solve_t(b)
-            return dx * _converged_mask(
-                _solve_residual(lambda d: matvec_t(d)[0], b, dx)
-            )
+            return _scaled_checked_solve(solve_t, lambda d: matvec_t(d)[0], b)
 
     dx = jax.lax.custom_linear_solve(
         matvec, rhs, solve=solve_checked, transpose_solve=solve_t_checked

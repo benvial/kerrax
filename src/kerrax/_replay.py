@@ -96,8 +96,6 @@ def replay(
         )
         return spectrum, spectrum
 
-    starts = jnp.concatenate(
-        [jnp.zeros(1, dtype=segment_lengths.dtype), jnp.cumsum(segment_lengths)[:-1]]
-    )
+    starts = jnp.cumsum(segment_lengths) - segment_lengths
     _, snapshots = lax.scan(segment, spectrum0, (fractions, segment_lengths, starts))
     return snapshots

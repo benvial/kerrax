@@ -582,8 +582,9 @@ def homogeneous_state(
 
         (b^2+g^2)\rho^3+2(ab-dg)\rho^2+(a^2+d^2)\rho-\theta P=0 .
 
-    The roots come from ``jnp.roots`` under ``stop_gradient`` followed by one
-    Newton polish, which gives the exact first-order derivative at the root.
+    The roots come from ``jnp.roots`` under ``stop_gradient`` followed by two
+    Newton steps, the second taken from the differentiated result of the first,
+    which gives the exact derivative at the root to second order (the Hessian).
     Inside the bistable range the three real roots are the branches, in
     increasing power; outside it ``"lower"`` and ``"upper"`` are the same single
     root and ``"middle"`` is NaN (a value, not an error, so tracing works).
@@ -652,4 +653,9 @@ def _cubic_branch(coeffs: Array, branch: str) -> Array:
     def slope(x):
         return (3 * c3 * x + 2 * c2) * x + c1
 
-    return root - poly(root) / slope(root)
+    # One Newton step from the stopped root is exact to first order only. A Newton
+    # step squares the error of its argument, so a second step, taken from the
+    # differentiated result of the first, is exact beyond the second order that a
+    # Hessian needs. The value changes by round-off only.
+    first = root - poly(root) / slope(root)
+    return first - poly(first) / slope(first)

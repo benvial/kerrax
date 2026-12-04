@@ -19,7 +19,8 @@ says why, and where each route applies.
 - The initial field of a noise-seeded run is data: a random seed has no
   gradient.
 - Forward and reverse mode both work; `jvp`, `grad`, `jacfwd` and `jacrev` are
-  supported by the stepped and by the steady-state routes.
+  supported by the stepped and by the steady-state routes. Second derivatives
+  (`jacfwd(grad(f))`, Hessian-vector products) work in any order of the modes.
 
 ## Conventions
 
@@ -68,6 +69,11 @@ the schedule of the base point (`schedule=result.schedule`) at the displaced
 points; letting the controller replan adds noise of the size of the tolerance
 to the difference quotient. The test suite does exactly this: every
 differentiable leaf is Taylor-tested on a frozen schedule.
+
+A second derivative is that of the same frozen scheme, with or without an
+explicit `schedule`. To check one by finite differences of the gradient, replay
+the schedule of the base point at the displaced points, as for a first
+derivative.
 
 **Memory.** Reverse mode stores the field at the start of each step block of the
 segment being differentiated, then recomputes one block at a time, storing a
