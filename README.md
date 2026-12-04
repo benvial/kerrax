@@ -94,7 +94,7 @@ coupled 100 µm silicon-nitride ring, found by Newton's method:
 
 ```python
 import math
-from scipy.constants import c
+from scipy.constants import c  # SciPy is installed with JAX
 
 wavelength, group_index = 1550e-9, 2.1  # m, the pumped resonance
 length = 2 * math.pi * 100e-6  # m, radius 100 um
@@ -172,7 +172,7 @@ kerrax does not import gfem (`Waveguide.from_gfem_arrays` takes plain arrays).
 
 ```python
 fiber = kx.Waveguide.from_gfem(
-    mode, kerr, carrier_frequency=scipy.constants.c / 1.55e-6, dispersion="taylor"
+    mode, kerr, carrier_frequency=c / 1.55e-6, dispersion="taylor"
 )
 ```
 
