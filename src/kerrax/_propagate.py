@@ -13,6 +13,7 @@ from jax.typing import ArrayLike
 
 from kerrax import _planner
 from kerrax._grid import Grid
+from kerrax._nonlinear import _squared_modulus
 from kerrax._precision import _check_x64
 from kerrax._pytree import register_fields
 from kerrax._raman import check_raman_window
@@ -231,7 +232,7 @@ class PropagationResult:
     @property
     def power(self) -> Array:
         r""":math:`|A|^2` in W, ``(m, N)``."""
-        return jnp.abs(self.envelope) ** 2
+        return _squared_modulus(self.envelope)
 
     @property
     def energy(self) -> Array:
@@ -241,7 +242,7 @@ class PropagationResult:
     @property
     def energy_spectral_density(self) -> Array:
         r""":math:`|\tilde A|^2` in J/Hz, ``(m, N)``."""
-        return jnp.abs(self.spectrum) ** 2
+        return _squared_modulus(self.spectrum)
 
     @property
     def n_steps(self) -> Array:

@@ -27,6 +27,18 @@ from jax import Array
 from jax.typing import ArrayLike
 
 
+def _squared_modulus(a: ArrayLike) -> Array:
+    r"""The squared modulus :math:`(\mathrm{Re}\,a)^2+(\mathrm{Im}\,a)^2`.
+
+    Not ``abs(a) ** 2``: the derivative of :math:`|a|` at :math:`a=0` is
+    undefined, so a second derivative through ``abs`` is NaN wherever the field
+    is exactly zero, while this sum of squares has the exact derivative
+    :math:`2a` there. The value agrees to round-off.
+    """
+    a = jnp.asarray(a)
+    return a.real**2 + a.imag**2
+
+
 def shock_factor(tau_shock: ArrayLike, offset_omega: ArrayLike) -> Array:
     r"""The clipped self-steepening factor.
 
@@ -64,7 +76,7 @@ def nonlinear_operator(
     gamma = jnp.asarray(gamma, dtype=jnp.complex128)
     re_g = gamma.real
     a = jnp.fft.fft(s, axis=-1)
-    p = jnp.abs(a) ** 2
+    p = _squared_modulus(a)
     if raman_transfer is None:
         nl = a * (gamma * p)
     else:
