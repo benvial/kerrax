@@ -345,10 +345,10 @@ def hessians(sensitivity):
 def test_second_derivative_modes_agree(hessians, order):
     ref = hessians["fr"]
     # R: the derivative solves are GMRES to 1e-14 of one system whose right-hand
-    # side is scaled to unit norm; measured 3.5e-15 (comb power) and 4.5e-14 (drift)
-    # of the largest scaled entry per observable, bound 3 x 4.5e-14
+    # side is scaled to unit norm; the worst of the three orders is 3.6e-15 (comb
+    # power) and 6.1e-14 (drift) of the largest scaled entry, bound 3 x 6.1e-14
     err = np.abs(hessians[order] - ref).max(axis=(1, 2)) / np.abs(ref).max(axis=(1, 2))
-    assert err.max() <= 3 * 4.5e-14, err
+    assert err.max() <= 3 * 6.1e-14, err
 
 
 def test_second_derivative_matches_central_differences_of_the_gradient(
