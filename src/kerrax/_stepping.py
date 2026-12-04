@@ -127,11 +127,11 @@ def _poison(spectra: Array, failed: Array, inputs: Any) -> Array:
     # The mask multiplies (it is linear in the spectra), because a `where` would
     # send a zero cotangent to the failed entries in reverse mode.
     masked = spectra * jnp.where(failed, jnp.nan, 1.0)
-    phase = sum(
+    total = sum(
         jnp.sum(jnp.real(x)) + jnp.sum(jnp.imag(x))
         for x in jax.tree_util.tree_leaves(inputs)
     )
-    return masked + jnp.where(failed, jnp.nan, 0.0) * jnp.cos(phase)
+    return masked + jnp.where(failed, jnp.nan, 0.0) * jnp.cos(total)
 
 
 @functools.partial(jax.custom_jvp, nondiff_argnums=(5,))

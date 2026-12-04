@@ -438,6 +438,7 @@ def all_derivatives(f, x):
             d = inner(f)(p)
             return d, d
 
+        # the second letter of the order is its inner mode
         out[name], out[name[1]] = outer(first, has_aux=True)(x)
     return out
 
