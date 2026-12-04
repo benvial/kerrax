@@ -317,6 +317,12 @@ def _solve_residual(matvec, rhs, dx):
     return jnp.where(norm > 0, r / jnp.where(norm > 0, norm, 1.0), 0.0)
 
 
+def _size(b):
+    """The norm of ``b``, or 1 for a zero ``b`` (so scaling by it is safe)."""
+    n = jnp.linalg.norm(b)
+    return jnp.where(n > 0, n, 1.0)
+
+
 def _converged_mask(res):
     """1 where a derivative solve met its bound, NaN where it did not (or is NaN)."""
     return jnp.where(res <= _DERIVATIVE_RESIDUAL, 1.0, jnp.nan)
@@ -482,13 +488,20 @@ def _root_jvp(grid, options, linear, primals, tangents):
             )[0]
 
         # GMRES drops its convergence flag: the achieved relative residual is
-        # recomputed and a solve above the bound is NaN, like a failed state
+        # recomputed and a solve above the bound is NaN, like a failed state.
+        # The right-hand side is scaled to unit norm: JAX's gmres also stops when
+        # the preconditioned residual is below machine epsilon in absolute
+        # terms, and the right-hand side of a second derivative of SI parameters
+        # (tangent products, e.g. 1/delta^2 with delta = 2.4e9 rad/s) can be
+        # smaller than that, so the solve would return 0 or NaN.
         def solve_checked(_, b):
-            dx = solve(b, _DERIVATIVE_TOL)
+            size = _size(b)
+            dx = size * solve(b / size, _DERIVATIVE_TOL)
             return dx * _converged_mask(_solve_residual(matvec, b, dx))
 
         def solve_t_checked(_, b):
-            dx = solve_t(b)
+            size = _size(b)
+            dx = size * solve_t(b / size)
             return dx * _converged_mask(
                 _solve_residual(lambda d: matvec_t(d)[0], b, dx)
             )
