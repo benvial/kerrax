@@ -324,6 +324,53 @@ def test_l09_gmres_gradient_matches_the_dense_oracle(soliton, sensitivity):
     assert rel.max() <= 3 * 3e-13, rel.max()
 
 
+@pytest.fixture(scope="module")
+def hessians(sensitivity):
+    """The four mode orders of the Hessian of $(C,v)$, scaled by the parameters."""
+    obs, theta, _ = sensitivity
+    scale = np.outer(theta, theta)
+    modes = {
+        "ff": (jax.jacfwd, jax.jacfwd),
+        "fr": (jax.jacfwd, jax.jacrev),
+        "rr": (jax.jacrev, jax.jacrev),
+        "rf": (jax.jacrev, jax.jacfwd),
+    }
+    return {
+        k: np.asarray(jax.jit(outer(inner(obs)))(theta)) * scale
+        for k, (outer, inner) in modes.items()
+    }
+
+
+@pytest.mark.parametrize("order", ["ff", "rr", "rf"])
+def test_second_derivative_modes_agree(hessians, order):
+    ref = hessians["fr"]
+    # R: the derivative solves are GMRES to 1e-14 of one system whose right-hand
+    # side is scaled to unit norm; the worst of the three orders is 3.6e-15 (comb
+    # power) and 6.1e-14 (drift) of the largest scaled entry, bound 3 x 6.1e-14
+    err = np.abs(hessians[order] - ref).max(axis=(1, 2)) / np.abs(ref).max(axis=(1, 2))
+    assert err.max() <= 3 * 6.1e-14, err
+
+
+def test_second_derivative_matches_central_differences_of_the_gradient(
+    sensitivity, hessians
+):
+    obs, theta, _ = sensitivity
+    grad = jax.jit(jax.jacrev(obs))
+    h = 1e-4
+    fd = np.zeros((2, 5, 5))
+    for i in range(5):
+        d = jnp.zeros(5).at[i].set(theta[i] * h)
+        fd[:, i, :] = (
+            np.asarray(grad(theta + d) - grad(theta - d)) / (2 * h) * np.asarray(theta)
+        )
+    ref = hessians["fr"]
+    # FD error = c h^2 + kappa eps / h. Measured at h = 1e-3, 1e-4, 1e-5:
+    # 4.6e-5, 4.6e-7, 4.6e-9 of the largest entry (c = 46, round-off below it),
+    # 4.8e-7 for the drift at 1e-4; bound 3 x 4.8e-7
+    err = np.abs(fd - ref).max(axis=(1, 2)) / np.abs(ref).max(axis=(1, 2))
+    assert err.max() <= 3 * 4.8e-7, err
+
+
 # --- L12: the flat-state rule ---
 
 
