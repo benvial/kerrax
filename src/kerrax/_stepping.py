@@ -107,6 +107,33 @@ def _check_schedule(
         )
 
 
+def _poison(spectra: Array, failed: Array, inputs: Any) -> Array:
+    r"""NaN where ``failed``, in the value and in every derivative.
+
+    The product with a NaN mask is not enough. A replay with every slot skipped (a
+    plan without an accepted step) never touches the medium, so reverse mode has no
+    path from the mask to the medium and returns zeros, as do the second derivatives
+    of a loss linear in the field. The added term, NaN times
+    :math:`\cos\big(\sum_i x_i\big)` over the real and imaginary parts of all the
+    inputs, is that path: every derivative of a cosine, of any order, exists and
+    depends on every input. A cosine is also bounded, so where nothing failed the
+    term is exactly zero, with zero derivatives.
+
+    Args:
+        spectra: The replayed spectra, ``(m, N)``.
+        failed: Where they are not valid, bool, broadcastable to ``spectra``.
+        inputs: Pytree of the differentiable inputs of the replay.
+    """
+    # The mask multiplies (it is linear in the spectra), because a `where` would
+    # send a zero cotangent to the failed entries in reverse mode.
+    masked = spectra * jnp.where(failed, jnp.nan, 1.0)
+    phase = sum(
+        jnp.sum(jnp.real(x)) + jnp.sum(jnp.imag(x))
+        for x in jax.tree_util.tree_leaves(inputs)
+    )
+    return masked + jnp.where(failed, jnp.nan, 0.0) * jnp.cos(phase)
+
+
 @functools.partial(jax.custom_jvp, nondiff_argnums=(5,))
 def _field(  # noqa: PLR0917 (custom_jvp wants positional arguments)
     spectrum0: Array,
@@ -130,15 +157,13 @@ def _field(  # noqa: PLR0917 (custom_jvp wants positional arguments)
 def _field_jvp(method, primals, tangents):
     spectrum0, segment_lengths, medium, fractions, planned = primals
     t_spectrum0, t_lengths, t_medium = tangents[:3]
+    # where the planner failed its field is NaN; so is every derivative
+    failed = ~jnp.isfinite(planned)
     _, tangent = jax.jvp(
-        lambda s, d, m: replay(s, d, fractions, m, method),
+        lambda s, d, m: _poison(replay(s, d, fractions, m, method), failed, (s, d, m)),
         (spectrum0, segment_lengths, medium),
         (t_spectrum0, t_lengths, t_medium),
     )
-    # Where the planner failed its field is NaN; so is the derivative. The mask
-    # multiplies (it is linear in the tangent), because a `where` is affine and
-    # reverse mode would transpose it to a zero cotangent.
-    tangent = tangent * jnp.where(jnp.isfinite(planned), 1.0, jnp.nan)
     # The primal output is the rule's own call, not `planned`: `planned` comes
     # from the planner under `stop_gradient`, so an outer derivative would see a
     # constant field wherever the primal enters downstream (for f(A), the
@@ -364,7 +389,8 @@ def run_replayed(
         )
     medium = build(params, grid)
     dz = jnp.diff(zs, prepend=0.0)
-    spectra = replay(jnp.fft.ifft(envelope), dz, fractions, medium, options.method)
+    spectrum0 = jnp.fft.ifft(envelope)
+    spectra = replay(spectrum0, dz, fractions, medium, options.method)
     if traced:
         if options.throw:
             jax.debug.callback(
@@ -373,8 +399,7 @@ def run_replayed(
                 fractions,
                 zs,
             )
-        # a truncated field is NaN from its first bad segment on (a product,
-        # which transposes to a NaN cotangent instead of a silent zero)
-        poisoned = jnp.cumsum(bad) > 0
-        spectra = spectra * jnp.where(poisoned, jnp.nan, 1.0)[:, None]
+        # a truncated field is NaN from its first bad segment on
+        failed = jnp.cumsum(bad) > 0
+        spectra = _poison(spectra, failed[:, None], (spectrum0, dz, medium))
     return jnp.fft.fft(spectra, axis=-1), ~jnp.any(bad)

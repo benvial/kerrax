@@ -381,3 +381,106 @@ def test_evolve_seeded_by_the_flat_state_matches_central_differences(order):
     # 1e-3, 1e-4 (errors 7.94e-3, 7.86e-5, 7.86e-7), the same in both orders and
     # that of the lower flat state it is seeded by. Bound 3 x the sum.
     assert err <= 3 * (SEEDED_C * step**2 + EPS / step)
+
+
+# --- failed plans ---
+
+
+def quartic(a):
+    return jnp.sum(jnp.abs(a) ** 4)
+
+
+def losses(a):
+    """A loss quartic in the field and two linear ones.
+
+    The second derivative of a linear loss only sees that of the field.
+    """
+    middle = a[a.shape[0] // 2]
+    return jnp.stack([quartic(a), jnp.real(middle), jnp.imag(middle)])
+
+
+def failing_run(solver, max_steps):
+    """``run(s, schedule)`` with a budget too small for the second snapshot."""
+    opts = kx.SolverOptions(rtol=1e-10, max_steps=max_steps, throw=False)
+    if solver == "propagate":
+        z = jnp.asarray([0.01 * LD, LD])
+
+        def run(s, schedule=None):
+            res = kx.propagate(
+                PULSE, waveguide(s), GRID, z=z, options=opts, schedule=schedule
+            )
+            return res.envelope, res.schedule
+
+    else:
+        seed, grid, pump, _, _ = evolve_case()
+        t = jnp.asarray([0.01 / KAPPA, 3.0 / KAPPA])
+
+        def run(s, schedule=None):
+            p = kx.Pump(power=pump.power * s[1], detuning=pump.detuning)
+            res = kx.evolve(
+                seed, ring(s[0]), grid, pump=p, t=t, options=opts, schedule=schedule
+            )
+            return res.field, res.schedule
+
+    return run
+
+
+def all_derivatives(f, x):
+    """Both first derivatives and the four orders of the second.
+
+    The first derivatives are the auxiliary output of the second ones, which
+    spares their own compilation.
+    """
+    out = {}
+    for name, (outer, inner) in ORDERS.items():
+
+        def first(p, inner=inner):
+            d = inner(f)(p)
+            return d, d
+
+        out[name], out[name[1]] = outer(first, has_aux=True)(x)
+    return out
+
+
+def not_all_nan(derivatives):
+    return [k for k, v in derivatives.items() if not np.all(np.isnan(np.asarray(v)))]
+
+
+@pytest.mark.parametrize("replayed", [False, True], ids=["planned", "schedule"])
+@pytest.mark.parametrize("solver", ["propagate", "evolve"])
+def test_every_derivative_of_a_run_without_an_accepted_step_is_nan(solver, replayed):
+    run = failing_run(solver, max_steps=1)
+    x = jnp.ones(2)
+    field, schedule = run(x)
+    assert bool(jnp.all(jnp.isnan(field)))
+    assert int(jnp.sum(schedule.accepted)) == 0
+    assert bool(jnp.all(schedule.fractions == 0))
+
+    # the schedule is an argument of the jitted function: a concrete truncated
+    # one is refused
+    @jax.jit
+    def derivatives(x, schedule):
+        given = schedule if replayed else None
+        return all_derivatives(lambda s: losses(run(s, given)[0][-1]), x)
+
+    assert not_all_nan(derivatives(x, schedule)) == []
+
+
+@pytest.mark.parametrize("solver", ["propagate", "evolve"])
+def test_forward_derivative_of_a_snapshot_before_the_failure_is_finite(solver):
+    run = failing_run(solver, max_steps=8)
+    x = jnp.ones(2)
+    field, schedule = run(x)
+    assert bool(jnp.all(jnp.isfinite(field[0])))
+    assert bool(jnp.all(jnp.isnan(field[1])))
+
+    @jax.jit
+    def forward(x, schedule):
+        return (
+            jax.jacfwd(lambda s: quartic(run(s)[0][0]))(x),
+            jax.jacfwd(lambda s: quartic(run(s, schedule)[0][0]))(x),
+        )
+
+    for tangent in forward(x, schedule):
+        assert bool(jnp.all(jnp.isfinite(tangent)))
+        assert bool(jnp.all(tangent != 0))
