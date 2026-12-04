@@ -141,9 +141,10 @@ def _field_jvp(method, primals, tangents):
     tangent = tangent * jnp.where(jnp.isfinite(planned), 1.0, jnp.nan)
     # The primal output is the rule's own call, not `planned`: `planned` comes
     # from the planner under `stop_gradient`, so an outer derivative would see a
-    # constant field and drop every term of the tangent that is quadratic in the
-    # parameters. `_field` keeps the output attached to this rule, which an
-    # outer derivative differentiates again; its value is `planned`.
+    # constant field wherever the primal enters downstream (for f(A), the
+    # f''(A) dA dA terms are lost); the tangent itself is differentiated
+    # correctly. `_field` keeps the output attached to this rule, which an outer
+    # derivative differentiates again; its value is `planned`.
     field = _field(spectrum0, segment_lengths, medium, fractions, planned, method)
     return field, tangent
 

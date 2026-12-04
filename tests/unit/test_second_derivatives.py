@@ -66,6 +66,14 @@ def objective(method, planned):
     return f
 
 
+def fwd_fwd(f, x):
+    return jax.jacfwd(jax.jacfwd(f))(x)
+
+
+def rev_fwd(f, x):
+    return jax.jacrev(jax.jacfwd(f))(x)
+
+
 def fwd_rev(f, x):
     return jax.jacfwd(jax.grad(f))(x)
 
@@ -79,12 +87,13 @@ def hvp(f, x):
     return jnp.stack([jax.jvp(jax.grad(f), (x,), (e,))[1] for e in jnp.eye(x.shape[0])])
 
 
-# The two Hessians run the same operations on the same schedule; only the
-# outer differentiation of the rule differs. Measured (relative to the largest
-# Hessian entry, in units of the machine epsilon): rk4ip 1.0, 4.1, 0.26 and
-# split step 2.1, 2.1, 2.1 for forward-over-reverse, reverse-over-reverse and a
-# Hessian-vector product; the bound is 3 x the largest, 4.1 eps.
-ROUND_OFF = 3 * 4.14 * EPS
+# The planned path takes its primal from the planner and the frozen one from the
+# replay, so the two Hessians agree to round-off only, not bit for bit. Measured
+# (relative to the largest Hessian entry, in units of the machine epsilon) for
+# forward-over-reverse, reverse-over-reverse, forward-over-forward and
+# reverse-over-forward: rk4ip 1.03, 4.14, 2.76, 7.59 (and 0.26 for a Hessian-vector
+# product); split step 2.07, 2.07, 1.38, 4.83. The bound is 3 x the largest, 7.59 eps.
+ROUND_OFF = 3 * 7.59 * EPS
 
 
 @pytest.mark.parametrize(
@@ -92,9 +101,13 @@ ROUND_OFF = 3 * 4.14 * EPS
     [
         ("rk4ip", fwd_rev),
         ("rk4ip", rev_rev),
+        ("rk4ip", fwd_fwd),
+        ("rk4ip", rev_fwd),
         ("rk4ip", hvp),
         ("split_step", fwd_rev),
         ("split_step", rev_rev),
+        ("split_step", fwd_fwd),
+        ("split_step", rev_fwd),
     ],
 )
 def test_planned_hessian_equals_the_frozen_schedule_hessian(method, order):
@@ -116,8 +129,9 @@ def test_frozen_hessian_matches_central_differences_of_the_gradient(method):
     h = fwd_rev(f, x)
     err = float(jnp.max(jnp.abs(fd - h)) / jnp.max(jnp.abs(h)))
     # truncation law c step^2 (the central difference of g) plus round-off
-    # eps/step; c = 0.83 measured at step 1e-3 and 1e-4 (error 8.3e-7 and
-    # 8.3e-9, so the round-off part is below 1e-12), bound 3 x the sum.
+    # eps/step (2.2e-12 at step 1e-4, a model: the measured errors
+    # follow the step^2 law to two digits); c = 0.83 measured at step 1e-3 and
+    # 1e-4 (error 8.3e-7 and 8.3e-9), bound 3 x the sum.
     assert err <= 3 * (0.83 * step**2 + EPS / step)
 
 
@@ -174,7 +188,7 @@ def evolve_objective(planned):
     return f
 
 
-@pytest.mark.parametrize("order", [fwd_rev, rev_rev])
+@pytest.mark.parametrize("order", [fwd_rev, rev_rev, fwd_fwd, rev_fwd])
 def test_planned_evolve_hessian_equals_the_frozen_schedule_hessian(order):
     x = jnp.ones(2)
     planned = order(evolve_objective(True), x)
@@ -182,8 +196,10 @@ def test_planned_evolve_hessian_equals_the_frozen_schedule_hessian(order):
     scale = float(jnp.max(jnp.abs(ref)))
     # The planner's field and the replay's agree to round-off, and a Hessian
     # evaluates the field at the base point, so the difference is amplified by the
-    # ten steps of the evolution. Measured 27.0 eps in both orders; bound 3 x.
-    assert float(jnp.max(jnp.abs(planned - ref))) <= 3 * 27.1 * EPS * scale
+    # ten steps of the evolution. Measured 27.0 eps in forward-over-reverse,
+    # reverse-over-reverse and reverse-over-forward, 27.7 eps in
+    # forward-over-forward; bound 3 x 27.7.
+    assert float(jnp.max(jnp.abs(planned - ref))) <= 3 * 27.7 * EPS * scale
 
 
 # --- exact zeros ---
@@ -206,11 +222,6 @@ def test_hessian_through_a_zero_input_field_is_finite_and_zero(method):
         h = order(f, x)
         assert bool(jnp.all(jnp.isfinite(h)))
         assert bool(jnp.all(h == 0))
-
-
-def hessian_at_zero(observable, centre):
-    """Second derivative of ``sum(observable(centre * ones))`` in the amplitude."""
-    return jax.jacfwd(jax.grad(lambda s: jnp.sum(observable(s * centre))))(0.0)
 
 
 def line_result(field, schedule):
@@ -251,23 +262,28 @@ def test_squares_have_a_finite_second_derivative_at_an_exact_zero():
     def second(f):
         return float(jax.jacfwd(jax.grad(f))(0.0))
 
+    # Five of the six values are exact in floating point; the spectral density
+    # sums the squared FFT of ones over 64 modes and is off by 3.3 eps (relative,
+    # measured). One bound for all: 3 x that.
+    def close(value, expected):
+        assert value == pytest.approx(expected, rel=3 * 3.31 * EPS, abs=0.0)
+
     # envelope s * 1 at s = 0: d2/ds2 of s^2 sum|v|^2 is 2 sum|v|^2
-    assert second(lambda s: jnp.sum(propagation(s).power)) == 2 * n
-    assert second(lambda s: jnp.sum(propagation(s).energy_spectral_density)) == (
-        pytest.approx(2 * float(jnp.sum(jnp.abs(spectrum_of_ones) ** 2)), rel=1e-14)
+    close(second(lambda s: jnp.sum(propagation(s).power)), 2 * n)
+    close(
+        second(lambda s: jnp.sum(propagation(s).energy_spectral_density)),
+        2 * float(jnp.sum(jnp.abs(spectrum_of_ones) ** 2)),
     )
     # intracavity field s * 1: ifft is s e_0, so the line power sums to s^2
-    assert second(lambda s: jnp.sum(line_result(s * ones, schedule).mode_power)) == 2
-    assert second(lambda s: line_result(s * ones, schedule).intracavity_power[0]) == 2
+    close(second(lambda s: jnp.sum(line_result(s * ones, schedule).mode_power)), 2)
+    close(second(lambda s: line_result(s * ones, schedule).intracavity_power[0]), 2)
     # field 2 - s: the through port is s / 2, exactly zero at s = 0, so the
     # comb power sums to s^2 / 4 and the transmission is s^2 / 4 (P = 1 W)
-    assert (
-        second(lambda s: jnp.sum(line_result((2 - s) * ones, schedule).comb_power))
-        == 0.5
+    close(
+        second(lambda s: jnp.sum(line_result((2 - s) * ones, schedule).comb_power)),
+        0.5,
     )
-    assert (
-        second(lambda s: line_result((2 - s) * ones, schedule).transmission[0]) == 0.5
-    )
+    close(second(lambda s: line_result((2 - s) * ones, schedule).transmission[0]), 0.5)
 
 
 def test_replay_with_no_segment_is_empty():
@@ -285,3 +301,77 @@ def test_replay_with_no_segment_is_empty():
     )
     assert out.shape == (0, GRID.n_points)
     assert out.dtype == jnp.complex128
+
+
+# --- homogeneous_state ---
+
+ORDERS = {
+    "ff": (jax.jacfwd, jax.jacfwd),
+    "fr": (jax.jacfwd, jax.jacrev),
+    "rf": (jax.jacrev, jax.jacfwd),
+    "rr": (jax.jacrev, jax.jacrev),
+}
+
+
+FLAT_C = {"lower": 78.9, "upper": 8.76}
+
+
+def flat_power(branch):
+    """$|E|^2$ of the flat state in the scaled pump power and detuning."""
+    r = ring(1.0)
+    _, grid, pump, _, _ = evolve_case()
+
+    def f(s):
+        p = kx.Pump(power=pump.power * s[0], detuning=pump.detuning * s[1])
+        return jnp.abs(kx.homogeneous_state(r, grid, p, branch=branch)[0]) ** 2
+
+    return f
+
+
+@pytest.mark.parametrize("branch", ["lower", "upper"])
+@pytest.mark.parametrize("mode", list(ORDERS))
+def test_flat_state_hessian_matches_central_differences_of_its_gradient(branch, mode):
+    f = flat_power(branch)
+    outer, inner = ORDERS[mode]
+    x, step = jnp.ones(2), 1e-4
+    g = jax.jit(jax.grad(f))
+    fd = jnp.stack(
+        [(g(x + step * e) - g(x - step * e)) / (2 * step) for e in jnp.eye(2)]
+    )
+    h = jax.jit(outer(inner(f)))(x)
+    err = float(jnp.max(jnp.abs(fd - h)) / jnp.max(jnp.abs(h)))
+    # truncation law c step^2 plus round-off eps/step. The lower and upper roots
+    # differ (|E|^2 = 2.5 and 14.5 W), so the pump is inside the bistable range.
+    # c is measured at steps 1e-2, 1e-3, 1e-4 (errors 7.96e-3, 7.89e-5, 7.89e-7
+    # lower; 8.76e-4, 8.75e-6, 8.75e-8 upper), the same in all four orders; the
+    # round-off part is far below it. Bound 3 x the sum.
+    assert err <= 3 * (FLAT_C[branch] * step**2 + EPS / step)
+
+
+SEEDED_C = 78.7
+
+
+def seeded_evolve(s):
+    """Intracavity power after an evolution seeded by the flat state of the pump."""
+    seed, grid, pump, t, plan = evolve_case()
+    r = ring(1.0)
+    p = kx.Pump(power=pump.power * s[0], detuning=pump.detuning * s[1])
+    # a fixed ripple on the flat state, so the evolution is not trivially stationary
+    start = kx.homogeneous_state(r, grid, p, branch="lower") + 0.05 * seed
+    out = kx.evolve(start, r, grid, pump=p, t=t, schedule=plan)
+    return out.intracavity_power[-1]
+
+
+@pytest.mark.parametrize("order", [fwd_rev, rev_rev])
+def test_evolve_seeded_by_the_flat_state_matches_central_differences(order):
+    x, step = jnp.ones(2), 1e-4
+    g = jax.jit(jax.grad(seeded_evolve))
+    fd = jnp.stack(
+        [(g(x + step * e) - g(x - step * e)) / (2 * step) for e in jnp.eye(2)]
+    )
+    h = order(seeded_evolve, x)
+    err = float(jnp.max(jnp.abs(fd - h)) / jnp.max(jnp.abs(h)))
+    # truncation law c step^2 plus round-off eps/step; c measured at steps 1e-2,
+    # 1e-3, 1e-4 (errors 7.94e-3, 7.86e-5, 7.86e-7), the same in both orders and
+    # that of the lower flat state it is seeded by. Bound 3 x the sum.
+    assert err <= 3 * (SEEDED_C * step**2 + EPS / step)

@@ -326,7 +326,7 @@ def test_l09_gmres_gradient_matches_the_dense_oracle(soliton, sensitivity):
 
 @pytest.fixture(scope="module")
 def hessians(sensitivity):
-    """The four mode orders of the Hessian of $(C,v)$, scaled by the parameters."""
+    """Hessian of :math:`(C, v)` in the four mode orders, scaled by the parameters."""
     obs, theta, _ = sensitivity
     scale = np.outer(theta, theta)
     modes = {
