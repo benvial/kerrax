@@ -28,13 +28,13 @@ The RK4IP ladder starts at 160 steps because the method is pre-asymptotic below 
 ## Error plot
 
 ```{image} ../_static/validation/laws-error-light.svg
-:class: only-light
+:class: light-only
 :alt: Relative error and accepted steps against rtol on log axes for RK4IP and split step, with dashed bound lines.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/laws-error-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Relative error and accepted steps against rtol on log axes for RK4IP and split step, with dashed bound lines.
 :width: 540px
 ```
@@ -44,13 +44,13 @@ Left, the error against `rtol` for both methods and the dashed bounds $70\,\math
 ## Convergence
 
 ```{image} ../_static/validation/laws-ladder-light.svg
-:class: only-light
+:class: light-only
 :alt: Relative error against the number of fixed steps on log axes: RK4IP falls with slope minus 4 and split step with slope minus 2, each next to a dashed guide of its order.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/laws-ladder-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Relative error against the number of fixed steps on log axes: RK4IP falls with slope minus 4 and split step with slope minus 2, each next to a dashed guide of its order.
 :width: 540px
 ```

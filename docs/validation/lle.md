@@ -35,13 +35,13 @@ In the dispersive-wave check, the comb lines sit at $\omega_p+\mu D_1(1-v)$ with
 ## Error plot
 
 ```{image} ../_static/validation/lle-scan-light.svg
-:class: only-light
+:class: light-only
 :alt: Peak power over mean power against detuning for four scans from vacuum noise, rising on the soliton plateau and dropping to one just after the dashed existence limit.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/lle-scan-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Peak power over mean power against detuning for four scans from vacuum noise, rising on the soliton plateau and dropping to one just after the dashed existence limit.
 :width: 540px
 ```
@@ -49,13 +49,13 @@ In the dispersive-wave check, the comb lines sit at $\omega_p+\mu D_1(1-v)$ with
 Peak over mean intracavity power along four detuning scans from noise at $f^2=12$ (key 0 in the signal colour). The ratio is about 13 to 14 on the soliton and 1 on the flat state; the dashed line is $\pi^2f^2/8$, and the drop lies $0.25$ after it at most.
 
 ```{image} ../_static/validation/lle-wave-light.svg
-:class: only-light
+:class: light-only
 :alt: Comb line power in dB against mode number with a dispersive-wave peak near mode 84; two dashed vertical lines mark the phase-matching root and the bare dispersion root.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/lle-wave-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Comb line power in dB against mode number with a dispersive-wave peak near mode 84; two dashed vertical lines mark the phase-matching root and the bare dispersion root.
 :width: 540px
 ```
@@ -63,13 +63,13 @@ Peak over mean intracavity power along four detuning scans from noise at $f^2=12
 Comb lines of the soliton at $\zeta_0=10$ with $\beta_2=-300\ \mathrm{ps^2/km}$ and a third-order term $D_3=-3D_2/80$. The dashed ink line is the phase-matching root with detuning and drift (83.6), the grey one the root of $D_\mathrm{int}=0$ (80); the peak sits at mode 84.
 
 ```{image} ../_static/validation/lle-raman-light.svg
-:class: only-light
+:class: light-only
 :alt: Ratio of the measured Raman shift to Yi's formula against detuning, rising from 0.89 at 8 to 1.00 at 20, with the tolerance band shaded from 16.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/lle-raman-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Ratio of the measured Raman shift to Yi's formula against detuning, rising from 0.89 at 8 to 1.00 at 20, with the tolerance band shaded from 16.
 :width: 540px
 ```
@@ -79,13 +79,13 @@ The measured Raman shift over Yi's formula for $f^2=40$ and the silica response;
 ## Convergence
 
 ```{image} ../_static/validation/lle-ikeda-light.svg
-:class: only-light
+:class: light-only
 :alt: Relative difference of the comb power between the Ikeda map and the mean-field soliton against round-trip loss on log axes, a line of slope one under a dashed tolerance line.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/lle-ikeda-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Relative difference of the comb power between the Ikeda map and the mean-field soliton against round-trip loss on log axes, a line of slope one under a dashed tolerance line.
 :width: 540px
 ```

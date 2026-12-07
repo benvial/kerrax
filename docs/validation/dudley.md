@@ -32,13 +32,13 @@ The photon number, not the energy, is the invariant of the model with shock and 
 ## Error plot
 
 ```{image} ../_static/validation/dudley-spectrum-light.svg
-:class: only-light
+:class: light-only
 :alt: Spectrum at 15 cm in dB against wavelength, and below it the smoothed dB difference between RK4IP at rtol 1e-7 and 1e-8, inside plus and minus 0.03 dB.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/dudley-spectrum-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Spectrum at 15 cm in dB against wavelength, and below it the smoothed dB difference between RK4IP at rtol 1e-7 and 1e-8, inside plus and minus 0.03 dB.
 :width: 540px
 ```
@@ -48,13 +48,13 @@ Top, the reference power spectrum after 15 cm. Bottom, the difference of the 1 T
 ## Convergence
 
 ```{image} ../_static/validation/dudley-convergence-light.svg
-:class: only-light
+:class: light-only
 :alt: Relative L2 error of the spectrum against rtol on log axes, and the Taylor remainder against the step on log axes with a slope-2 guide.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/dudley-convergence-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Relative L2 error of the spectrum against rtol on log axes, and the Taylor remainder against the step on log axes with a slope-2 guide.
 :width: 540px
 ```

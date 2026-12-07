@@ -28,13 +28,13 @@ The Lin-Agrawal response has a second, slow component, hence its larger residual
 ## Error plot
 
 ```{image} ../_static/validation/raman-centroid-light.svg
-:class: only-light
+:class: light-only
 :alt: Spectral centroid in GHz against distance, a straight red-shifting line, with the Gordon-rate line over it.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/raman-centroid-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Spectral centroid in GHz against distance, a straight red-shifting line, with the Gordon-rate line over it.
 :width: 540px
 ```
@@ -44,13 +44,13 @@ The centroid of the 200 fs Blow-Wood soliton along $z$, and the dashed Gordon ra
 ## Convergence
 
 ```{image} ../_static/validation/raman-error-light.svg
-:class: only-light
+:class: light-only
 :alt: Relative error of the Raman shift rate against soliton width on log axes, falling as the inverse square of the width, below the 1 percent tolerance line.
 :width: 540px
 ```
 
 ```{image} ../_static/validation/raman-error-dark.svg
-:class: only-dark
+:class: dark-only
 :alt: Relative error of the Raman shift rate against soliton width on log axes, falling as the inverse square of the width, below the 1 percent tolerance line.
 :width: 540px
 ```
