@@ -10,10 +10,12 @@
 .kerrax-home .hero {
   position: relative; display: flex; flex-direction: column; min-height: 560px; overflow: hidden;
   color: var(--on-night); background: var(--night);
-  /* left-to-right scrim over the waterfall: a gradient on night, not a shadow */
-  --scrim: linear-gradient(90deg, rgba(12, 15, 14, .94) 0%, rgba(12, 15, 14, .69) 45%, rgba(12, 15, 14, 0) 75%);
+  /* scrims over the waterfall, gradients on night, not shadows: a top band under the nav links (the
+     waterfall is brightest on the right, where they sit), and a left-to-right one under the copy */
+  --scrim: linear-gradient(180deg, rgba(12, 15, 14, .9) 0, rgba(12, 15, 14, .6) 72px, rgba(12, 15, 14, 0) 160px),
+    linear-gradient(90deg, rgba(12, 15, 14, .94) 0%, rgba(12, 15, 14, .69) 45%, rgba(12, 15, 14, 0) 75%);
   background-image: var(--scrim);  /* the template adds the waterfall under it (a url() here would resolve against _static/) */
-  background-size: 100% 100%, cover; background-position: 0 0, center; background-repeat: no-repeat; }
+  background-size: 100% 100%, 100% 100%, cover; background-position: 0 0, 0 0, center; background-repeat: no-repeat; }
 .kerrax-home .sy-head { position: relative; background: transparent; border-bottom: 0; color: var(--on-night); }
 .kerrax-home .sy-head-inner { padding: 0 var(--s-6); max-width: var(--home-max); }
 .kerrax-home .sy-head-brand img { height: 26px; }
